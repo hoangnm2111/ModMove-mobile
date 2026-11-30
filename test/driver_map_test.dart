@@ -44,5 +44,49 @@ void main() {
       expect(find.byType(mv.MapVinaMap), findsOneWidget);
       expect(find.text('Vị trí tài xế'), findsOneWidget);
     });
+
+    Widget searching(double? radiusMeters) => MaterialApp(
+      home: Scaffold(
+        body: DriverMap(
+          position: const GeoPoint(10.7769, 106.7009),
+          searching: true,
+          searchRadiusMeters: radiusMeters,
+        ),
+      ),
+    );
+
+    testWidgets('nhãn vùng nhận đơn: số nguyên bỏ .0, số thập phân giữ nguyên', (tester) async {
+      await tester.pumpWidget(searching(5000));
+      expect(find.text('Vùng nhận đơn · 5 km'), findsOneWidget);
+
+      await tester.pumpWidget(searching(7500));
+      expect(find.text('Vùng nhận đơn · 7.5 km'), findsOneWidget);
+    });
+
+    testWidgets('bán kính đổi lúc đang mở thì nhãn đổi theo, không dựng lại màn', (tester) async {
+      await tester.pumpWidget(searching(5000));
+      final map = tester.state(find.byType(DriverMap));
+
+      await tester.pumpWidget(searching(12000));
+
+      expect(find.text('Vùng nhận đơn · 12 km'), findsOneWidget);
+      expect(find.text('Vùng nhận đơn · 5 km'), findsNothing);
+      expect(tester.state(find.byType(DriverMap)), same(map));
+    });
+
+    testWidgets('bán kính 0 (chưa biết) thì không ghi vùng nhận đơn', (tester) async {
+      await tester.pumpWidget(searching(0));
+      expect(find.textContaining('Vùng nhận đơn'), findsNothing);
+      expect(find.text('Vị trí tài xế'), findsOneWidget);
+    });
+  });
+
+  group('formatRadiusKm', () {
+    test('số nguyên không có .0, số lẻ giữ nguyên', () {
+      expect(formatRadiusKm(5000), '5');
+      expect(formatRadiusKm(10000), '10');
+      expect(formatRadiusKm(7500), '7.5');
+      expect(formatRadiusKm(2250), '2.25');
+    });
   });
 }

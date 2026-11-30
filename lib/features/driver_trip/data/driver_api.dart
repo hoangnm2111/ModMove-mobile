@@ -144,7 +144,7 @@ class DriverApi {
   Future<void> arriveDropoff(String id) =>
       _api.post('/driver/Trips/$id/arrive-dropoff');
 
-  /// Thu tiền mặt: BE kiểm tra bước và bán kính 500 m quanh điểm lấy hoặc điểm giao theo toạ độ gửi lên.
+  /// Thu tiền mặt: BE chỉ kiểm tra bước, không kiểm tra khoảng cách (GB-52).
   Future<void> collectCash(String id, double latitude, double longitude) =>
       _api.post('/driver/Trips/$id/collect-cash', {
         'latitude': latitude,
@@ -229,7 +229,7 @@ class DriverApi {
   Future<Map<String, dynamic>> withdraw(num amount) async =>
       _map(await _api.post('/driver/Wallet/withdrawals', {'amount': amount}));
 
-  /// Link PayOS nạp tiền cọc (tối thiểu 50.000đ). Trả `checkoutUrl`.
+  /// Link PayOS nạp tiền cọc (tối thiểu bằng phần cọc còn thiếu). Trả `checkoutUrl`.
   Future<Map<String, dynamic>> topUp(num amount) async => _map(
     await _api.post('/driver/Wallet/topup', {
       'amount': amount,
@@ -260,6 +260,24 @@ class DriverApi {
       query: {'page': page, 'pageSize': pageSize},
     ),
   );
+
+  /* ------------------------------------------------------ yêu cầu giải trình (UC-DIS-14, GB-43) */
+
+  /// Câu hỏi điều phối viên gửi cho tôi trên khiếu nại / hoàn tiền sự cố; khoản đang chờ trả lời lên đầu.
+  Future<Map<String, dynamic>> infoRequests({int page = 1, int pageSize = 20}) async =>
+      _map(await _api.get('/driver/Refunds', query: {'page': page, 'pageSize': pageSize}));
+
+  /// Của tài xế khác → 404 NOT_FOUND.
+  Future<Map<String, dynamic>> infoRequest(int refundId) async =>
+      _map(await _api.get('/driver/Refunds/$refundId'));
+
+  /// Giải trình (≤ 1000 ký tự) và ảnh đối chứng (tổng tối đa 5 ảnh của tài xế). Lỗi: NO_INFO_REQUEST, ORDER_NOT_YOURS,
+  /// TOO_MANY_PHOTOS, BUSINESS_RULE (khoản hoàn đã đóng).
+  Future<void> replyInfoRequest(int refundId, String reply, List<String> photoUrls) =>
+      _api.post('/driver/Refunds/$refundId/reply', {
+        'reply': reply,
+        if (photoUrls.isNotEmpty) 'photoUrls': photoUrls,
+      });
 
   /* ------------------------------------------------------ sự cố */
 

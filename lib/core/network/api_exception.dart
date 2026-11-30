@@ -41,7 +41,6 @@ String? knownErrorMessage(String code) {
     'COMPLAINT_WINDOW_CLOSED' => 'Chỉ khiếu nại được khi đơn đã giao và trong vòng ${r.complaintWindowHours} giờ.',
     'TOO_MANY_PHOTOS' => 'Tối đa ${r.maxEvidencePhotos} ảnh bằng chứng.',
     'FILE_TOO_LARGE' => 'Ảnh vượt quá ${r.maxPhotoSizeMb} MB. Vui lòng chọn ảnh nhỏ hơn.',
-    'COLLECT_CASH_WRONG_LOCATION' => 'Bạn cần ở trong bán kính ${r.arrivalRadiusMeters} m quanh điểm thu tiền.',
     _ => errorMessages[code],
   };
 }
@@ -92,6 +91,13 @@ const errorMessages = <String, String>{
   'ORDER_NOT_AVAILABLE': 'Đơn không còn mở để nhận.',
   'DRIVER_NOT_APPROVED': 'Hồ sơ tài xế chưa được duyệt nên chưa dùng được chức năng này.',
   'DRIVER_NOT_ELIGIBLE': 'Bạn chưa đủ điều kiện nhận đơn này.',
+  // Lý do `ineligibleReason` của chi tiết đơn gần bạn
+  'OFFLINE': 'Bạn đang ngoại tuyến. Hãy bật nhận đơn để nhận chuyến.',
+  'VEHICLE_MISMATCH': 'Loại xe của bạn không phù hợp với đơn này.',
+  'ACTIVE_TRIP': 'Bạn đang có chuyến chưa hoàn tất nên chưa nhận thêm đơn.',
+  'GPS_STALE': 'Chưa có vị trí GPS mới. Hãy bật GPS rồi thử lại.',
+  'OUT_OF_RADIUS': 'Đơn nằm ngoài vùng nhận đơn của bạn.',
+  'INSUFFICIENT_DEPOSIT': 'Tiền cọc chưa đủ để nhận đơn này. Hãy nạp thêm cọc.',
   'PICKUP_PHOTO_LIMIT': 'Đã gửi ảnh lấy hàng đủ 5 lần. Hãy báo sự cố để điều phối viên xử lý.',
   'CASH_COLLECTION_NOT_ALLOWED': 'Chưa tới bước thu tiền mặt của đơn này.',
   'ORDER_ALREADY_PAID': 'Đơn này đã được xác nhận thu tiền.',

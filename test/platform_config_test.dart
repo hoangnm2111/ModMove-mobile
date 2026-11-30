@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,9 +20,13 @@ import 'package:modmove_mobile/features/customer/data/customer_api.dart';
 import 'package:modmove_mobile/features/customer/domain/order_rules.dart';
 import 'package:modmove_mobile/features/customer/presentation/booking/booking_cubit.dart';
 import 'package:modmove_mobile/features/customer/presentation/booking/booking_screen.dart';
+import 'package:modmove_mobile/features/driver_trip/data/repositories/mock_driver_trip_repository.dart';
 import 'package:modmove_mobile/features/driver_trip/domain/entities/driver_matching_policy.dart';
 import 'package:modmove_mobile/features/driver_trip/domain/entities/trip_models.dart';
+import 'package:modmove_mobile/features/driver_trip/domain/usecases/driver_trip_actions.dart';
 import 'package:modmove_mobile/features/driver_trip/presentation/bloc/active_trip_bloc.dart';
+import 'package:modmove_mobile/features/driver_trip/presentation/bloc/driver_home_bloc.dart';
+import 'package:modmove_mobile/features/driver_trip/presentation/screens/driver_home_screen.dart';
 
 import 'customer/fixtures.dart';
 
@@ -108,7 +113,7 @@ void main() {
       expect(knownErrorMessage('RATING_WINDOW_CLOSED'), contains('36 giờ'));
       expect(knownErrorMessage('FILE_TOO_LARGE'), contains('3 MB'));
       expect(knownErrorMessage('TOO_MANY_PHOTOS'), contains('2 ảnh'));
-      expect(knownErrorMessage('COLLECT_CASH_WRONG_LOCATION'), contains('300 m'));
+      expect(knownErrorMessage('COLLECT_CASH_WRONG_LOCATION'), isNull); // BE không còn kiểm khoảng cách khi thu tiền (GB-52)
       expect(knownErrorMessage('ORDER_CANCELLED'), errorMessages['ORDER_CANCELLED']); // câu không có số vẫn tra bảng
       expect(knownErrorMessage('MA_LA'), isNull);
     });
@@ -151,6 +156,122 @@ void main() {
       expect(cubit.state?.loadingFee, 250000);
       await cubit.ensureLoaded(); // đã có thì không gọi lại
       expect(calls, 2);
+    });
+  });
+
+  group('bán kính ghép đơn đổi lúc màn tài xế đang mở', () {
+    PlatformConfig radiusKm(double km) =>
+        PlatformConfig.fromJson({..._config(), 'matchingRadiusKm': km});
+
+    Widget home(PlatformConfigCubit? config, MockDriverTripRepository repo) {
+      final app = MaterialApp(
+        theme: buildAppTheme(),
+        home: BlocProvider(
+          create: (_) => DriverHomeBloc(DriverTripActions(repo)),
+          child: const DriverHomeScreen(),
+        ),
+      );
+      return config == null ? app : BlocProvider.value(value: config, child: app);
+    }
+
+    Future<MockDriverTripRepository> pumpHome(WidgetTester tester, PlatformConfigCubit? config) async {
+      tester.view.physicalSize = const Size(420, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false);
+      addTearDown(repo.close);
+      await tester.pumpWidget(home(config, repo));
+      await tester.pumpAndSettle();
+      return repo;
+    }
+
+    testWidgets('bấm "Làm mới" tải lại số liệu và bán kính mới được áp dụng', (tester) async {
+      var radius = 5.0, calls = 0;
+      final cubit = PlatformConfigCubit(() async {
+        calls++;
+        return radiusKm(radius);
+      });
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(calls, 1);
+
+      await pumpHome(tester, cubit);
+      radius = 7.5; // Admin đổi bán kính khi tài xế đang xem màn
+
+      await tester.tap(find.text('Làm mới'));
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(cubit.state?.matchingRadiusKm, 7.5);
+      expect(DriverMatchingPolicy.searchRadiusMeters, 7500);
+    });
+
+    testWidgets('kéo để làm mới cũng tải lại số liệu', (tester) async {
+      var calls = 0;
+      final cubit = PlatformConfigCubit(() async {
+        calls++;
+        return radiusKm(5);
+      });
+      addTearDown(cubit.close);
+      await pumpHome(tester, cubit);
+
+      await tester.fling(find.byType(ListView).first, const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 1);
+    });
+
+    testWidgets('mở lại app (resumed) thì tải lại số liệu', (tester) async {
+      var calls = 0;
+      final cubit = PlatformConfigCubit(() async {
+        calls++;
+        return radiusKm(5);
+      });
+      addTearDown(cubit.close);
+      await pumpHome(tester, cubit);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(calls, 0); // ra nền thì chưa gọi
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(calls, 1);
+    });
+
+    testWidgets('bấm liên tục khi một lượt tải đang chạy thì chỉ gửi một request', (tester) async {
+      var calls = 0;
+      final release = Completer<PlatformConfig>();
+      final cubit = PlatformConfigCubit(() {
+        calls++;
+        return release.future;
+      });
+      addTearDown(cubit.close);
+      await pumpHome(tester, cubit);
+
+      await tester.tap(find.text('Làm mới'));
+      await tester.pump();
+      await tester.tap(find.text('Làm mới'));
+      await tester.pump();
+      expect(calls, 1);
+
+      release.complete(radiusKm(5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('màn dựng riêng không có PlatformConfigCubit vẫn chạy, không lỗi', (tester) async {
+      await pumpHome(tester, null);
+
+      await tester.tap(find.text('Làm mới'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Trang chủ tài xế'), findsOneWidget);
     });
   });
 

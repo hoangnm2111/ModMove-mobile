@@ -107,7 +107,9 @@ class _DriverMapState extends State<DriverMap>
       _road = null;
       _roadFrom = null;
     }
-    if (widget.searching && !oldWidget.searching) unawaited(_showArea());
+    // Bán kính do Admin đổi lúc màn đang mở: vẽ lại vòng phủ và đưa camera về vừa vòng mới.
+    final radiusChanged = widget.searching && oldWidget.searchRadiusMeters != widget.searchRadiusMeters;
+    if ((widget.searching && !oldWidget.searching) || radiusChanged) unawaited(_showArea());
     unawaited(_sync());
     _loadRoad();
   }
@@ -429,7 +431,7 @@ class _DriverMapState extends State<DriverMap>
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           child: Text(
             _coverageVisible
-                ? 'Vùng nhận đơn · ${(widget.searchRadiusMeters / 1000).toStringAsFixed(0)} km'
+                ? 'Vùng nhận đơn · ${formatRadiusKm(widget.searchRadiusMeters)} km'
                 : widget.route
                 ? 'Đường đến điểm lấy hàng'
                 : 'Vị trí tài xế',
@@ -439,6 +441,12 @@ class _DriverMapState extends State<DriverMap>
       ],
     );
   }
+}
+
+/// Bán kính theo km cho nhãn bản đồ: số nguyên bỏ phần thập phân (5), số lẻ giữ nguyên (7.5).
+String formatRadiusKm(double meters) {
+  final km = meters / 1000;
+  return km == km.roundToDouble() ? km.toInt().toString() : km.toString();
 }
 
 mv.LatLng _latLng(GeoPoint point) => mv.LatLng(point.latitude, point.longitude);

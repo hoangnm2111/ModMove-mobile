@@ -84,12 +84,18 @@ class RouteCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                job.pickup,
+                // 7.2: hàng đang trên xe tài xế trước, điểm đến là chỗ xe đó; địa chỉ gốc chỉ để đối chiếu
+                job.handover ? 'Nhận bàn giao tại xe tài xế trước' : job.pickup,
                 style: appText(
                   size: compact ? 12 : 15,
                   weight: FontWeight.w600,
                 ),
               ),
+              if (job.handover)
+                Text(
+                  'Địa chỉ lấy gốc: ${job.pickup}',
+                  style: appText(size: 12, color: AppColors.secondary),
+                ),
               if (distance != null) ...[
                 const SizedBox(height: 5),
                 Text(
@@ -97,6 +103,7 @@ class RouteCard extends StatelessWidget {
                   style: appText(size: 12, color: AppColors.secondary),
                 ),
               ],
+              if (job.pickupNote != null) _note(job.pickupNote!),
               SizedBox(height: compact ? 10 : 24),
               Text(
                 job.dropoff,
@@ -105,11 +112,17 @@ class RouteCard extends StatelessWidget {
                   weight: FontWeight.w600,
                 ),
               ),
+              if (job.dropoffNote != null) _note(job.dropoffNote!),
             ],
           ),
         ),
       ],
     ),
+  );
+
+  Widget _note(String text) => Padding(
+    padding: const EdgeInsets.only(top: 5),
+    child: Text('Ghi chú: $text', style: appText(size: 12, color: AppColors.secondary)),
   );
 }
 

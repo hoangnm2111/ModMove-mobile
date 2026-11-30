@@ -263,6 +263,16 @@ class OrderDetail {
   final OrderDriver? driver;
   final OrderProof? proof;
   final List<StatusHistory> history;
+
+  /// DECISIONS 7.2: đơn đã đổi tài xế sau khi hàng lên xe (đã có ảnh lấy hàng) → tài xế mới tới chỗ xe cũ nhận bàn giao.
+  /// Cùng điều kiện với BE (HandoverPoint); dùng khi tracking không có ETA để biết đích là chỗ bàn giao.
+  bool get reassignedAfterPickup =>
+      const ['Accepted', 'Arrived'].contains(status) &&
+      proof != null &&
+      history.any((h) =>
+          h.changedByRole == 'Dispatcher' &&
+          h.toStatus == 'Accepted' &&
+          const ['Accepted', 'Arrived', 'PickedUp', 'InTransit'].contains(h.fromStatus));
   final OrderPayment? payment;
 
   factory OrderDetail.fromJson(Map<String, dynamic> j) => OrderDetail(

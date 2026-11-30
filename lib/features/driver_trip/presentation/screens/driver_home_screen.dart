@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../core/config/platform_config_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../domain/entities/trip_models.dart';
@@ -19,11 +22,11 @@ class DriverHomeScreen extends StatelessWidget {
   final ValueChanged<DeliveryJob>? onJob;
   final VoidCallback? onActiveTrip, onSimulation;
   @override
-  Widget build(
-    BuildContext context,
-  ) => BlocBuilder<DriverHomeBloc, DriverHomeState>(
+  Widget build(BuildContext context) => _ConfigReloadOnResume(
+    child: BlocBuilder<DriverHomeBloc, DriverHomeState>(
     builder: (context, state) {
       final session = state.session;
+      final radius = _watchMatchingRadiusMeters(context);
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -49,8 +52,10 @@ class DriverHomeScreen extends StatelessWidget {
           },
         ),
         body: RefreshIndicator(
-          onRefresh: () async =>
-              context.read<DriverHomeBloc>().add(HomeRefreshed()),
+          onRefresh: () async {
+            _reloadPlatformConfig(context);
+            context.read<DriverHomeBloc>().add(HomeRefreshed());
+          },
           child: ListView(
             padding: const EdgeInsets.only(bottom: 8),
             children: [
@@ -109,9 +114,10 @@ class DriverHomeScreen extends StatelessWidget {
                         Switch(
                           key: const Key('driver-online'),
                           value: session.online,
-                          onChanged: (value) => context
-                              .read<DriverHomeBloc>()
-                              .add(AvailabilityChanged(value)),
+                          onChanged: (value) {
+                            if (value) _reloadPlatformConfig(context);
+                            context.read<DriverHomeBloc>().add(AvailabilityChanged(value));
+                          },
                           activeThumbColor: Colors.white,
                           activeTrackColor: AppColors.orange,
                         ),
@@ -124,8 +130,10 @@ class DriverHomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: TripError(
                     state.error!,
-                    retry: () =>
-                        context.read<DriverHomeBloc>().add(HomeRefreshed()),
+                    retry: () {
+                      _reloadPlatformConfig(context);
+                      context.read<DriverHomeBloc>().add(HomeRefreshed());
+                    },
                   ),
                 ),
               if (!session.gpsEnabled)
@@ -144,6 +152,7 @@ class DriverHomeScreen extends StatelessWidget {
                       session.online &&
                       session.gpsEnabled &&
                       !(session.trip?.ongoing ?? false),
+                  searchRadiusMeters: radius,
                 ),
               ),
               Padding(
@@ -162,7 +171,7 @@ class DriverHomeScreen extends StatelessWidget {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                '#${session.trip!.job.label}\n${session.trip!.job.pickup}',
+                                '#${session.trip!.job.label}\n${session.trip!.job.handover ? 'Nhận bàn giao tại xe tài xế trước' : session.trip!.job.pickup}',
                                 style: appText(
                                   size: 13,
                                   weight: FontWeight.w600,
@@ -181,9 +190,10 @@ class DriverHomeScreen extends StatelessWidget {
                             child: SectionTitle('Đơn gần bạn', size: 16),
                           ),
                           TextButton(
-                            onPressed: () => context.read<DriverHomeBloc>().add(
-                              HomeRefreshed(),
-                            ),
+                            onPressed: () {
+                              _reloadPlatformConfig(context);
+                              context.read<DriverHomeBloc>().add(HomeRefreshed());
+                            },
                             child: const Text('Làm mới'),
                           ),
                         ],
@@ -293,7 +303,7 @@ class DriverHomeScreen extends StatelessWidget {
                       children: [
                         _link(context, 'warning', 'Sự cố của tôi', '/driver-incidents'),
                         const SizedBox(width: 8),
-                        const Spacer(),
+                        _link(context, 'info', 'Yêu cầu giải trình', '/driver-info-requests'),
                       ],
                     ),
                     Row(
@@ -323,6 +333,7 @@ class DriverHomeScreen extends StatelessWidget {
         ),
       );
     },
+    ),
   );
   Widget _link(BuildContext context, String icon, String label, String route) =>
       Expanded(
@@ -390,6 +401,58 @@ class DriverHomeScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Màn dựng riêng (test) có thể không có [PlatformConfigCubit]: khi đó bỏ qua, không lỗi.
+PlatformConfigCubit? _configCubit(BuildContext context) {
+  try {
+    return context.read<PlatformConfigCubit>();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Tải lại số liệu BE (bán kính ghép đơn…); `load()` tự bỏ qua khi một lượt tải đang chạy nên bấm liên tục không gửi dồn.
+void _reloadPlatformConfig(BuildContext context) => unawaited(_configCubit(context)?.load());
+
+/// Bán kính ghép đơn mới nhất (m) để vẽ vùng nhận đơn; null = để bản đồ dùng số đang lưu trong [AppRules].
+double? _watchMatchingRadiusMeters(BuildContext context) {
+  try {
+    final km = context.watch<PlatformConfigCubit>().state?.matchingRadiusKm;
+    return km == null ? null : km * 1000;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Mở lại app (resumed) thì hỏi BE lại số liệu: Admin có thể đã đổi bán kính trong lúc app ở nền.
+class _ConfigReloadOnResume extends StatefulWidget {
+  const _ConfigReloadOnResume({required this.child});
+  final Widget child;
+  @override
+  State<_ConfigReloadOnResume> createState() => _ConfigReloadOnResumeState();
+}
+
+class _ConfigReloadOnResumeState extends State<_ConfigReloadOnResume> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reloadPlatformConfig(context);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _NearbyJob extends StatelessWidget {

@@ -102,4 +102,30 @@ void main() {
       expect(InputRules.password('ModMove@123'), isTrue);
     });
   });
+
+  // DECISIONS 7.2: tài xế mới tới chỗ xe cũ khi đơn đổi tài xế sau lúc hàng đã lên xe (cùng điều kiện BE HandoverPoint).
+  group('reassignedAfterPickup', () {
+    const proof = {'pickupPhotoUrls': <String>[], 'proofStatus': 'Pending', 'pickupSubmissionCount': 0, 'rejectionReason': null, 'deliveryPhotoUrl': null, 'deliveredAt': null};
+    Map<String, dynamic> step(String? from, String to, String by) =>
+        {'fromStatus': from, 'toStatus': to, 'changedByRole': by, 'note': null, 'changedAt': '2026-11-30T08:00:00Z'};
+    OrderDetail order({String status = 'Accepted', Object? withProof = proof, List<Map<String, dynamic>>? history}) => OrderDetail.fromJson({
+          ...orderDetailJson(status: status),
+          'proof': withProof,
+          'history': history ?? [step('Pending', 'Accepted', 'Driver'), step('InTransit', 'Accepted', 'Dispatcher')],
+        });
+
+    test('Dispatcher đưa đơn đang chạy về Accepted và đã có ảnh lấy hàng → bàn giao', () {
+      expect(order().reassignedAfterPickup, isTrue);
+      expect(order(status: 'Arrived').reassignedAfterPickup, isTrue);
+    });
+    test('chưa có ảnh lấy hàng → về điểm lấy ban đầu', () {
+      expect(order(withProof: null).reassignedAfterPickup, isFalse);
+    });
+    test('Dispatcher gán đơn Pending không phải đổi tài xế', () {
+      expect(order(history: [step('Pending', 'Accepted', 'Dispatcher')]).reassignedAfterPickup, isFalse);
+    });
+    test('đơn đã đi tiếp sang PickedUp thì hết bàn giao', () {
+      expect(order(status: 'PickedUp').reassignedAfterPickup, isFalse);
+    });
+  });
 }

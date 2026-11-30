@@ -234,8 +234,18 @@ class DeliveryJob {
     this.customerName = 'Anh Hùng',
     this.customerPhone = '0900000321',
     this.code,
+    this.pickupNote,
+    this.dropoffNote,
+    this.handover = false,
   });
   final String id, pickup, dropoff, vehicle, customerName, customerPhone;
+
+  /// DECISIONS 7.2: đơn được chuyển cho tài xế này sau khi hàng đã lên xe tài xế trước. [pickupPoint] khi đó là chỗ
+  /// xe cũ (BE `handoverPoint`), còn [pickup] vẫn là địa chỉ lấy hàng gốc để đối chiếu.
+  final bool handover;
+
+  /// Ghi chú của khách cho điểm lấy / điểm giao (null = không có). Người gửi nằm ở [customerName]/[customerPhone].
+  final String? pickupNote, dropoffNote;
 
   /// Mã đơn hiển thị cho người dùng (BE: orderCode); [id] là khoá gọi API.
   final String? code;
