@@ -129,6 +129,12 @@ class _PushHostState extends State<PushHost> with WidgetsBindingObserver {
           final incidentId = int.tryParse(message.incidentId ?? '');
           route = incidentId == null ? '/driver-incidents' : '/driver-incident';
           argument = incidentId;
+        case 'REFUND_INFO_REQUESTED':
+          final refundId = int.tryParse(message.refundId ?? '');
+          route = refundId == null
+              ? '/driver-info-requests'
+              : '/driver-info-request';
+          argument = refundId;
         case 'PICKUP_APPROVED' ||
             'PICKUP_REJECTED' ||
             'ORDER_STATUS_CHANGED':

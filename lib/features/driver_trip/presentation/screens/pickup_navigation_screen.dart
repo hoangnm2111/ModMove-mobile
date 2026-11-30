@@ -16,9 +16,12 @@ class PickupNavigationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trip = state.session.trip!;
+    // DECISIONS 7.2: được chuyển đơn khi hàng đã lên xe tài xế trước → tới chỗ xe cũ nhận bàn giao, không về điểm lấy gốc.
+    final handover = trip.job.handover;
+    final place = handover ? 'chỗ nhận bàn giao' : 'điểm lấy';
     return Scaffold(
       appBar: AppHeader(
-        'Đến điểm lấy hàng',
+        handover ? 'Đến chỗ nhận bàn giao' : 'Đến điểm lấy hàng',
         onHelp: tripSimulationAction(context),
       ),
       body: LayoutBuilder(
@@ -90,10 +93,10 @@ class PickupNavigationScreen extends StatelessWidget {
                                     children: [
                                       Text(
                                         state.distance <= 500
-                                            ? 'Bạn đã ở gần điểm lấy'
+                                            ? 'Bạn đã ở gần $place'
                                             : state.distance > 900
                                             ? 'Rẽ phải sau 300 m'
-                                            : 'Đi thẳng đến điểm lấy',
+                                            : 'Đi thẳng đến $place',
                                         style: appText(
                                           size: 15,
                                           weight: FontWeight.w700,
@@ -102,7 +105,9 @@ class PickupNavigationScreen extends StatelessWidget {
                                       const SizedBox(height: 3),
                                       Text(
                                         state.distance <= 500
-                                            ? 'Kiểm tra địa chỉ trước khi dừng'
+                                            ? (handover ? 'Tìm xe của tài xế trước' : 'Kiểm tra địa chỉ trước khi dừng')
+                                            : handover
+                                            ? 'Theo bản đồ tới vị trí xe trước'
                                             : 'Vào đường ${trip.job.pickup.replaceFirst(RegExp(r'^\d+\s+'), '').split(',').first}',
                                         style: appText(
                                           size: 12,
@@ -158,18 +163,42 @@ class PickupNavigationScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                trip.job.pickup,
-                                style: appText(
-                                  size: 15,
-                                  weight: FontWeight.w700,
+                              if (handover) ...[
+                                Text(
+                                  'Điểm nhận bàn giao (xe tài xế trước)',
+                                  key: const Key('handover-title'),
+                                  style: appText(
+                                    size: 15,
+                                    weight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Địa chỉ lấy hàng gốc: ${trip.job.pickup}',
+                                  style: appText(size: 12, color: AppColors.secondary),
+                                ),
+                              ] else
+                                Text(
+                                  trip.job.pickup,
+                                  style: appText(
+                                    size: 15,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
                               const SizedBox(height: 5),
                               Text(
-                                '${trip.job.customerName} · 09•• ••• 321',
+                                trip.job.customerPhone.isEmpty
+                                    ? trip.job.customerName
+                                    : '${trip.job.customerName} · ${trip.job.customerPhone}',
                                 style: appText(size: 12),
                               ),
+                              if (trip.job.pickupNote != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Ghi chú: ${trip.job.pickupNote}',
+                                  style: appText(size: 12, color: AppColors.secondary),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -185,6 +214,20 @@ class PickupNavigationScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    if (handover) ...[
+                      const Notice(
+                        'Đơn được chuyển cho bạn khi hàng đã lên xe tài xế trước. Tới chỗ xe trước, nhận hàng, '
+                        'kiểm tra và chụp lại ảnh lấy hàng. Không thấy xe thì gọi Điều phối viên.',
+                        icon: 'truck',
+                      ),
+                      if (trip.job.cash && trip.job.paid)
+                        const Notice(
+                          'Tiền mặt đã được tài xế trước thu. Nhận lại tiền khi bàn giao hàng (hệ thống không ghi nhận khoản này).',
+                          icon: 'warning',
+                          peach: true,
+                        ),
+                      const SizedBox(height: 8),
+                    ],
                     if (!state.fresh)
                       const TripError(
                         'Chưa có vị trí GPS mới. Bật lại GPS để xác nhận đến điểm.',
@@ -196,13 +239,13 @@ class PickupNavigationScreen extends StatelessWidget {
                         icon: 'check',
                       ),
                     Notice(
-                      'Chỉ xác nhận khi cách điểm lấy hàng không quá ${AppRules.rules.arrivalRadiusMeters} m.',
+                      'Chỉ xác nhận khi cách ${handover ? 'chỗ nhận bàn giao' : 'điểm lấy hàng'} không quá ${AppRules.rules.arrivalRadiusMeters} m.',
                       icon: 'warning',
                       peach: true,
                     ),
                     const SizedBox(height: 12),
                     PrimaryButton(
-                      'Đã đến điểm lấy hàng',
+                      handover ? 'Đã đến chỗ nhận bàn giao' : 'Đã đến điểm lấy hàng',
                       key: const Key('arrive-pickup'),
                       busy: state.busy,
                       onPressed: state.canArrive

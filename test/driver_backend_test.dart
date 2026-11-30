@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:modmove_mobile/core/network/api_client.dart';
+import 'package:modmove_mobile/core/network/api_exception.dart';
 import 'package:modmove_mobile/core/session/session_store.dart';
 import 'package:modmove_mobile/features/driver_trip/data/driver_api.dart';
 import 'package:modmove_mobile/features/driver_trip/data/driver_location_source.dart';
@@ -44,6 +45,7 @@ class FakeBackend {
 
   /// Trường thêm vào chi tiết chuyến (ví dụ người gửi, ghi chú); mặc định trống như đơn đặt trước khi có người gửi.
   Map<String, Object?> tripExtra = {};
+  Map<String, Object?> matchingExtra = {}; // ghi đè lên chi tiết đơn gần bạn (vd canAccept/ineligibleReason)
 
   static const _trip = {
     'id': 7,
@@ -199,6 +201,7 @@ class FakeBackend {
           'canAccept': true,
           'ineligibleReason': null,
           'matchingExpiresAt': DateTime.now().add(const Duration(minutes: 9)).toUtc().toIso8601String(),
+          ...matchingExtra,
         });
       case 'post /driver/matching/orders/7/accept':
         orderStatus = 'Accepted';
@@ -612,6 +615,63 @@ void main() {
       final job = repository.current.trip!.job;
       expect(job.customerName, withSender ? 'Chị Hoa' : 'Khách hàng Demo');
       expect(job.customerPhone, withSender ? '0987654321' : '0900000003');
+      expect(job.pickupNote, withSender ? 'Cửa hầm B1' : isNull);
+      expect(job.dropoffNote, withSender ? 'Gọi trước 15 phút' : isNull);
+    }
+  });
+
+  test('đổi tài xế giữa đường: điểm lấy là handoverPoint; đơn thường vẫn là điểm lấy gốc', () async {
+    for (final handover in [true, false]) {
+      final env = _setup();
+      if (handover) env.backend.tripExtra = {'handoverPoint': {'latitude': 10.8012, 'longitude': 106.7415}};
+      final repository = ApiDriverTripRepository(
+        api: env.api,
+        location: _FixedLocation(),
+        access: const DriverAccess(approved: true, active: true),
+        pollInterval: const Duration(hours: 1),
+      );
+      addTearDown(repository.close);
+      repository.onSessionChanged(isDriver: true);
+      await repository.refresh();
+      await repository.openOffer('7');
+      await repository.acceptOffer('7');
+
+      final job = repository.current.trip!.job;
+      final point = job.pickupPoint;
+      expect((point.latitude, point.longitude), handover ? (10.8012, 106.7415) : (10.7769, 106.7009));
+      // 7.2: cờ bàn giao để UI đổi nhãn; địa chỉ chữ vẫn là điểm lấy gốc để đối chiếu.
+      expect(job.handover, handover);
+      expect(job.pickup, isNotEmpty);
+    }
+  });
+
+  test('lý do không nhận được đơn được dịch sang tiếng Việt, mã lạ giữ nguyên', () async {
+    for (final (code, expected) in [
+      ('OFFLINE', errorMessages['OFFLINE']!),
+      ('VEHICLE_MISMATCH', errorMessages['VEHICLE_MISMATCH']!),
+      ('ACTIVE_TRIP', errorMessages['ACTIVE_TRIP']!),
+      ('GPS_STALE', errorMessages['GPS_STALE']!),
+      ('OUT_OF_RADIUS', errorMessages['OUT_OF_RADIUS']!),
+      ('INSUFFICIENT_DEPOSIT', errorMessages['INSUFFICIENT_DEPOSIT']!),
+      ('MA_LA', 'MA_LA'),
+    ]) {
+      final env = _setup();
+      env.backend.matchingExtra = {'canAccept': false, 'ineligibleReason': code};
+      final repository = ApiDriverTripRepository(
+        api: env.api,
+        location: _FixedLocation(),
+        access: const DriverAccess(approved: true, active: true),
+        pollInterval: const Duration(hours: 1),
+      );
+      addTearDown(repository.close);
+      repository.onSessionChanged(isDriver: true);
+      await repository.refresh();
+
+      await expectLater(
+        repository.openOffer('7'),
+        throwsA(isA<TripFailure>().having((e) => e.message, 'message', expected)),
+      );
+      if (code != 'MA_LA') expect(expected, isNot(matches(RegExp(r'^[A-Z_]+$'))));
     }
   });
 

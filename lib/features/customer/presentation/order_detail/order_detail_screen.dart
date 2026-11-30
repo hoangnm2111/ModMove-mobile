@@ -752,11 +752,16 @@ class _TrackingCard extends StatelessWidget {
       'Handover': 'tới chỗ nhận bàn giao',
       'Dropoff': 'tới điểm giao',
     };
+    final cargoPending = t != null && ['Accepted', 'Arrived'].contains(t.orderStatus);
+    // DECISIONS 7.2: đổi tài xế sau khi lấy hàng → tài xế mới tới chỗ xe cũ. ETA là nguồn chính; không có ETA thì dựa lịch sử đơn.
+    final toHandover =
+        t != null &&
+        (t.etaTarget == 'Handover' ||
+            (t.etaTarget == null && cargoPending && (state.order?.reassignedAfterPickup ?? false)));
     final toPickup =
         t != null &&
-        (t.etaTarget == 'Pickup' ||
-            (t.etaTarget == null &&
-                ['Accepted', 'Arrived'].contains(t.orderStatus)));
+        !toHandover &&
+        (t.etaTarget == 'Pickup' || (t.etaTarget == null && cargoPending));
     return SectionCard(
       title: 'Theo dõi tài xế',
       trailing: IconButton(
@@ -781,7 +786,7 @@ class _TrackingCard extends StatelessWidget {
                             ? '—'
                             : '${t.etaMinutes} phút',
                         hint: t.etaTarget == null
-                            ? 'Chưa tính được'
+                            ? (toHandover ? 'Chưa tính được tới chỗ bàn giao' : 'Chưa tính được')
                             : target[t.etaTarget] ?? '',
                       ),
                     ),
@@ -802,22 +807,38 @@ class _TrackingCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (toHandover) ...[
+                  const SizedBox(height: 10),
+                  const Notice(
+                    'Đơn đã đổi tài xế giữa chuyến. Tài xế mới đang tới chỗ xe trước để nhận bàn giao hàng, kiểm hàng rồi tiếp tục giao.',
+                    key: Key('tracking-handover'),
+                    icon: 'truck',
+                  ),
+                ],
                 const SizedBox(height: 10),
                 RouteMap(pickup: t.pickup, dropoff: t.dropoff, driver: t.driver),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => openDirections(
-                    context,
-                    toPickup ? t.pickup : t.dropoff,
-                    from: t.driver,
+                // Bàn giao: API không trả toạ độ xe cũ nên chỉ mở được vị trí tài xế mới, không chỉ đường về điểm lấy/giao.
+                if (toHandover)
+                  OutlinedButton.icon(
+                    onPressed: t.driver == null ? null : () => openDirections(context, t.driver!),
+                    icon: const AppIcon('map', size: 18, color: AppColors.orange),
+                    label: Text(t.driver == null ? 'Tài xế mới chưa gửi vị trí' : 'Xem vị trí tài xế mới'),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: () => openDirections(
+                      context,
+                      toPickup ? t.pickup : t.dropoff,
+                      from: t.driver,
+                    ),
+                    icon: const AppIcon('map', size: 18, color: AppColors.orange),
+                    label: Text(
+                      t.driver == null
+                          ? 'Xem tuyến trên bản đồ'
+                          : 'Xem tài xế ${toPickup ? 'tới điểm lấy' : 'tới điểm giao'}',
+                    ),
                   ),
-                  icon: const AppIcon('map', size: 18, color: AppColors.orange),
-                  label: Text(
-                    t.driver == null
-                        ? 'Xem tuyến trên bản đồ'
-                        : 'Xem tài xế ${toPickup ? 'tới điểm lấy' : 'tới điểm giao'}',
-                  ),
-                ),
               ],
             ),
     );

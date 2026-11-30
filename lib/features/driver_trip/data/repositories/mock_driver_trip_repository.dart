@@ -116,6 +116,7 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         dropoffPoint: const GeoPoint(10.7653, 106.6997),
         createdAt: now,
         payment: PaymentMethod.cashSender,
+        paid: false, // người gửi trả tiền mặt ở điểm lấy, chưa thu
         fare: 320000,
         commission: 32000,
       ),
@@ -375,7 +376,7 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         )) {
       throw const TripFailure('Chụp và tải lại ảnh theo yêu cầu của khách.');
     }
-    if (trip.job.payment == PaymentMethod.cashSender && !cashCollected) {
+    if (trip.job.payment == PaymentMethod.cashSender && !trip.job.paid && !cashCollected) {
       throw const TripFailure(
         'Xác nhận đã thu tiền từ người gửi trước khi lấy hàng.',
       );

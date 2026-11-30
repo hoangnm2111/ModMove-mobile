@@ -270,3 +270,62 @@ class RatingsSummary {
     PageOf.fromJson(j['reviews'], Review.fromJson),
   );
 }
+
+/// Yêu cầu giải trình của điều phối viên gửi cho tài xế (api/driver/refunds, UC-DIS-14, GB-43).
+/// DTO không có số tiền, tài khoản nhận hoàn tiền hay nội dung khiếu nại của khách (R-01).
+class DriverInfoRequest {
+  const DriverInfoRequest({
+    required this.refundId,
+    required this.orderId,
+    required this.orderCode,
+    required this.sourceType,
+    required this.refundStatus,
+    required this.question,
+    required this.waitingForYourReply,
+    required this.driverReply,
+    required this.createdAt,
+    this.orderStatus,
+    this.driverEvidenceUrls = const [],
+    this.pickupPhotoUrls = const [],
+    this.deliveryPhotoUrl,
+  });
+
+  final int refundId, orderId;
+  final String orderCode, sourceType, refundStatus, question;
+  final bool waitingForYourReply;
+  final String? driverReply, orderStatus, deliveryPhotoUrl;
+  final DateTime? createdAt;
+
+  /// Chỉ có ở chi tiết.
+  final List<String> driverEvidenceUrls, pickupPhotoUrls;
+
+  /// Khoản hoàn còn mở thì mới trả lời được; đã Approved/Rejected/Paid... thì BE trả 422 BUSINESS_RULE.
+  bool get canReply => waitingForYourReply;
+
+  String get sourceLabel => switch (sourceType) {
+    'Complaint' => 'Khiếu nại của khách',
+    'Incident' => 'Hoàn tiền do sự cố',
+    _ => 'Yêu cầu hoàn tiền',
+  };
+
+  factory DriverInfoRequest.fromJson(Map<String, dynamic> j) {
+    List<String> urls(Object? v) => [
+      for (final e in (v as List? ?? const [])) '$e',
+    ];
+    return DriverInfoRequest(
+      refundId: _i(j['refundId']),
+      orderId: _i(j['orderId']),
+      orderCode: _s(j['orderCode']),
+      sourceType: _s(j['sourceType']),
+      refundStatus: _s(j['refundStatus']),
+      question: _s(j['question']),
+      waitingForYourReply: j['waitingForYourReply'] == true,
+      driverReply: j['driverReply'] as String?,
+      createdAt: _d(j['createdAt']),
+      orderStatus: j['orderStatus'] as String?,
+      driverEvidenceUrls: urls(j['driverEvidenceUrls']),
+      pickupPhotoUrls: urls(j['pickupPhotoUrls']),
+      deliveryPhotoUrl: j['deliveryPhotoUrl'] as String?,
+    );
+  }
+}

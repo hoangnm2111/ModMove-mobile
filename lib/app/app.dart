@@ -39,6 +39,7 @@ import '../features/home/presentation/controllers/home_controller.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/home/presentation/screens/pricing_screen.dart';
 import '../features/driver_account/driver_incidents_screen.dart';
+import '../features/driver_account/driver_info_requests_screen.dart';
 import '../features/driver_account/driver_ratings_screen.dart';
 import '../features/driver_account/driver_trips_screen.dart';
 import '../features/driver_account/driver_wallet_screen.dart';
@@ -354,6 +355,21 @@ class ModMoveApp extends StatelessWidget {
                   ),
                 );
               }
+              if (settings.name == '/driver-info-requests') {
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => const DriverInfoRequestsScreen(),
+                );
+              }
+              if (settings.name == '/driver-info-request' &&
+                  settings.arguments is int) {
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => DriverInfoRequestDetailScreen(
+                    refundId: settings.arguments! as int,
+                  ),
+                );
+              }
               if (settings.name == '/driver-wallet') {
                 return MaterialPageRoute<void>(
                   settings: settings,
@@ -468,6 +484,14 @@ class ModMoveApp extends StatelessWidget {
           navigator.pushNamed('/driver-incidents');
         } else {
           navigator.pushNamed('/driver-incident', arguments: incidentId);
+        }
+      case 'REFUND_INFO_REQUESTED':
+        // Dispatcher hỏi tài xế (UC-DIS-14): mở đúng yêu cầu, thiếu mã thì mở danh sách.
+        final refundId = int.tryParse(notice.data['refundId'] ?? '');
+        if (refundId == null) {
+          navigator.pushNamed('/driver-info-requests');
+        } else {
+          navigator.pushNamed('/driver-info-request', arguments: refundId);
         }
       case 'PICKUP_APPROVED' || 'PICKUP_REJECTED' || 'CASH_COLLECTED':
         navigator.pushNamed(ongoing ? '/active-trip' : '/driver-trips');

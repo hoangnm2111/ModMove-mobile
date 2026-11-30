@@ -855,7 +855,7 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
 
   static String _reason(String? reason) => (reason == null || reason.isEmpty)
       ? 'Đơn không còn khả dụng hoặc bạn chưa đủ điều kiện.'
-      : reason;
+      : errorMessages[reason] ?? reason;
 
   static PaymentMethod _payment(Map<String, dynamic> j) {
     if (j['paymentMethod'] != 'Cash') return PaymentMethod.payos;
@@ -937,15 +937,17 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       );
     }
 
+    final handover = (j['handoverPoint'] as Map?)?.cast<String, dynamic>();
     final job = DeliveryJob(
       id: '${j['id']}',
       code: j['orderCode'] as String?,
       pickup: (j['pickupAddress'] ?? '') as String,
       dropoff: (j['dropoffAddress'] ?? '') as String,
-      pickupPoint: GeoPoint(
-        _num(j['pickupLatitude']),
-        _num(j['pickupLongitude']),
-      ),
+      // Sau khi đổi tài xế giữa đường, điểm lấy là chỗ xe cũ đang giữ hàng (`handoverPoint`).
+      pickupPoint: handover == null
+          ? GeoPoint(_num(j['pickupLatitude']), _num(j['pickupLongitude']))
+          : GeoPoint(_num(handover['latitude']), _num(handover['longitude'])),
+      handover: handover != null,
       dropoffPoint: GeoPoint(
         _num(j['dropoffLatitude']),
         _num(j['dropoffLongitude']),
@@ -953,6 +955,8 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       createdAt: DateTime.tryParse('${j['createdAt'] ?? ''}')?.toLocal() ?? now,
       distanceKm: _num(j['estimatedDistanceKm']),
       minutes: _num(j['estimatedDurationMin']).round(),
+      pickupNote: _nonEmpty(j['pickupNote']),
+      dropoffNote: _nonEmpty(j['dropoffNote']),
       boxes: _num(cargo['quantity']).round(),
       weightKg: _num(cargo['weightKg']).round(),
       fare: _money(j['totalFee']),

@@ -21,7 +21,8 @@ class CargoInspectionScreen extends StatelessWidget {
     builder: (context, state) {
       final trip = tripState.session.trip!;
       final job = trip.job;
-      final needsCash = job.payment == PaymentMethod.cashSender;
+      // Đã thu rồi (VD tài xế trước thu trước khi đổi tài xế, 7.2) thì không bắt thu lại; repository cũng bỏ qua khi đã Paid.
+      final needsCash = job.payment == PaymentMethod.cashSender && !job.paid;
       return Scaffold(
         appBar: AppHeader(
           'Kiểm tra hàng',
@@ -45,6 +46,14 @@ class CargoInspectionScreen extends StatelessWidget {
           children: [
             const PickupStepper(1),
             IncidentBanner(trip),
+            if (job.handover)
+              Notice(
+                'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng rồi chụp lại '
+                '${AppRules.rules.minPickupPhotos} ảnh. Ghi rõ chênh lệch (nếu có) vào ghi chú.'
+                '${job.cash && job.paid ? ' Nhận lại tiền mặt tài xế trước đã thu.' : ''}',
+                key: const Key('handover-inspection'),
+                icon: 'truck',
+              ),
             if (trip.review == EvidenceReview.rejected)
               TripError(
                 '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ${AppRules.rules.minPickupPhotos} ảnh trước khi gửi.',

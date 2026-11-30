@@ -17,6 +17,7 @@ class PushMessage {
   /// Chỉ nhận số nguyên dương, từ chối mọi chuỗi lạ (không bao giờ dùng làm đường dẫn).
   String? get orderId => _positiveId('orderId');
   String? get incidentId => _positiveId('incidentId');
+  String? get refundId => _positiveId('refundId');
 
   /// Có loại thông báo để điều hướng (loại lạ thì bỏ qua, không mở màn nào).
   bool get actionable => type.isNotEmpty;
