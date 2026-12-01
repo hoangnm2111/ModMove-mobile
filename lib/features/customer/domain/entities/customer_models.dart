@@ -313,6 +313,12 @@ class GeoPoint {
   const GeoPoint(this.latitude, this.longitude);
   final double latitude, longitude;
   factory GeoPoint.fromJson(Map<String, dynamic> j) => GeoPoint(_d(j['latitude']), _d(j['longitude']));
+
+  // Tracking được tải lại thành GeoPoint mới: so theo toạ độ để bản đồ không tưởng điểm đã đổi.
+  @override
+  bool operator ==(Object other) => other is GeoPoint && other.latitude == latitude && other.longitude == longitude;
+  @override
+  int get hashCode => Object.hash(latitude, longitude);
 }
 
 class OrderTracking {

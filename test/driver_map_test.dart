@@ -81,6 +81,16 @@ void main() {
     });
   });
 
+  // Chuyến đang chạy được tải lại mỗi 5 giây thành GeoPoint mới. So theo tham chiếu thì DriverMap tưởng điểm đến đổi,
+  // bỏ đường thật, vẽ đường chim bay rồi hỏi lại BE: bản đồ nháy qua lại và tốn lượt MapVina.
+  test('GeoPoint so theo toạ độ, không theo tham chiếu', () {
+    final a = GeoPoint(10.7348, 106.7057), b = GeoPoint(10.7348, 106.7057);
+    expect(identical(a, b), isFalse);
+    expect(a, b);
+    expect(a.hashCode, b.hashCode);
+    expect(a == GeoPoint(10.7349, 106.7057), isFalse);
+  });
+
   group('formatRadiusKm', () {
     test('số nguyên không có .0, số lẻ giữ nguyên', () {
       expect(formatRadiusKm(5000), '5');

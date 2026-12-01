@@ -188,6 +188,13 @@ class IncidentOutcome {
 class GeoPoint {
   const GeoPoint(this.latitude, this.longitude);
   final double latitude, longitude;
+
+  // Chuyến được tải lại mỗi lần poll thành GeoPoint mới: so theo toạ độ để DriverMap không tưởng điểm đến đã đổi.
+  @override
+  bool operator ==(Object other) => other is GeoPoint && other.latitude == latitude && other.longitude == longitude;
+  @override
+  int get hashCode => Object.hash(latitude, longitude);
+
   double distanceTo(GeoPoint other) {
     const radians = math.pi / 180;
     final a =
