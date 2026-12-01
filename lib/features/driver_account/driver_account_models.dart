@@ -186,12 +186,17 @@ class DriverTripSummary {
     required this.cash,
     required this.customerName,
     required this.at,
+    this.reassigned = false,
   });
   final int id;
   final String code, status, pickup, dropoff, customerName;
   final int totalFee, commission, earning;
   final bool cash;
   final DateTime? at;
+
+  /// Điều phối viên đã chuyển chuyến cho tài xế khác (DECISIONS 7.2): chỉ còn lịch sử
+  /// đến lúc chuyển, không có thu nhập (GB-37).
+  final bool reassigned;
 
   factory DriverTripSummary.fromJson(Map<String, dynamic> j) =>
       DriverTripSummary(
@@ -205,8 +210,15 @@ class DriverTripSummary {
         earning: _i(j['driverEarning']),
         cash: j['paymentMethod'] == 'Cash',
         customerName: _s(j['customerName']),
-        at: _d(j['completedAt']) ?? _d(j['deliveredAt']) ?? _d(j['createdAt']),
+        at:
+            _d(j['reassignedAt']) ??
+            _d(j['completedAt']) ??
+            _d(j['deliveredAt']) ??
+            _d(j['createdAt']),
+        reassigned: j['reassignedAway'] == true,
       );
+
+  static const reassignedLabel = 'Đã có tài xế thay thế';
 
   static const statusLabels = {
     'Pending': 'Chờ nhận',
@@ -218,7 +230,8 @@ class DriverTripSummary {
     'Completed': 'Hoàn thành',
     'Cancelled': 'Đã hủy',
   };
-  String get statusLabel => statusLabels[status] ?? status;
+  String get statusLabel =>
+      reassigned ? reassignedLabel : (statusLabels[status] ?? status);
 }
 
 class Review {

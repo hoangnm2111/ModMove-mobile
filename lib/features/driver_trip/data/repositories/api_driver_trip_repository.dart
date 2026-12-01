@@ -393,7 +393,11 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     try {
       final detail = await api.trip(previous.job.id);
       final status = detail['orderStatus'] as String?;
-      if (status == 'Cancelled') {
+      if (detail['reassignedAway'] == true) {
+        // DECISIONS 7.2: BE giờ trả chi tiết chuyến cũ thay cho 404; chuyến vẫn còn trong "Chuyến của tôi".
+        _trip = null;
+        _notice = 'Chuyến #${previous.job.label} đã chuyển cho tài xế khác.';
+      } else if (status == 'Cancelled') {
         _trip = _tripFrom(detail);
         // Người hủy có thể là khách, điều phối viên hoặc hệ thống: không gán cho khách.
         _notice = 'Chuyến #${previous.job.label} đã bị hủy.';
