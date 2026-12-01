@@ -66,6 +66,10 @@ abstract final class OrderRules {
   static bool hasOpenComplaint(Iterable<MyRefund> refunds) =>
       refunds.any((r) => r.sourceType == 'Complaint' && (r.status == 'Requested' || r.status == 'Approved'));
 
+  /// Khiếu nại đã đóng (Rejected/Processed/Failed/Withdrawn): đơn tự hoàn tất ở lượt job kế (7.3), khách không xác nhận hay khiếu nại lại.
+  static bool hasClosedComplaint(Iterable<MyRefund> refunds) =>
+      refunds.any((r) => r.sourceType == 'Complaint' && r.status != 'Requested' && r.status != 'Approved');
+
   /// Rút được khi còn Requested và không phải hoàn do huỷ.
   static bool canWithdrawRefund(MyRefund r) => r.status == 'Requested' && r.sourceType != 'Cancellation';
 }

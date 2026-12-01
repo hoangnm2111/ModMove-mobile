@@ -65,6 +65,14 @@ void main() {
       expect(OrderRules.pickupReviewPending(OrderDetail.fromJson(orderDetailJson(status: 'PickedUp', proofStatus: 'Pending'))), isTrue);
       expect(OrderRules.pickupReviewPending(OrderDetail.fromJson(orderDetailJson(status: 'PickedUp', proofStatus: 'Rejected'))), isFalse);
     });
+    test('khiếu nại đã đóng: không tính khiếu nại mở, có tính đã đóng', () {
+      MyRefund r(String source, String status) => MyRefund(id: 1, orderId: 8, sourceType: source, status: status, requestedAmount: 1, approvedAmount: null, decisionReason: null, waitingForYourReply: false, createdAt: DateTime(2026));
+      expect(OrderRules.hasClosedComplaint([r('Complaint', 'Rejected')]), isTrue);
+      expect(OrderRules.hasClosedComplaint([r('Complaint', 'Withdrawn')]), isTrue);
+      expect(OrderRules.hasClosedComplaint([r('Complaint', 'Requested')]), isFalse);
+      expect(OrderRules.hasClosedComplaint([r('Complaint', 'Approved')]), isFalse);
+      expect(OrderRules.hasClosedComplaint([r('Incident', 'Processed')]), isFalse);
+    });
     test('khiếu nại mở và rút yêu cầu', () {
       MyRefund r(String source, String status) => MyRefund(
         id: 1,

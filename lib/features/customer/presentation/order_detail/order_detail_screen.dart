@@ -282,6 +282,7 @@ class _DetailViewState extends State<_DetailView> with WidgetsBindingObserver {
                           ? _dropoffArrivedAt
                           : null,
                       hasOpenComplaint: OrderRules.hasOpenComplaint(s.refunds),
+                      hasClosedComplaint: OrderRules.hasClosedComplaint(s.refunds),
                       rated: s.rating != null,
                       onPay: () => _pay(o),
                       onCancel: () =>
@@ -428,6 +429,7 @@ class _NextAction extends StatefulWidget {
     required this.order,
     this.dropoffArrivedAt,
     required this.hasOpenComplaint,
+    required this.hasClosedComplaint,
     required this.rated,
     required this.onPay,
     required this.onCancel,
@@ -441,7 +443,7 @@ class _NextAction extends StatefulWidget {
 
   /// Tài xế đã báo đến điểm giao lúc này (đơn đang `InTransit`).
   final DateTime? dropoffArrivedAt;
-  final bool hasOpenComplaint, rated;
+  final bool hasOpenComplaint, hasClosedComplaint, rated;
   final VoidCallback onPay,
       onCancel,
       onIncident,
@@ -662,8 +664,9 @@ class _NextActionState extends State<_NextAction> {
       case OrderStatus.delivered:
         final deadline = OrderRules.complaintDeadline(o);
         final left = deadline?.difference(now) ?? Duration.zero;
-        final canComplain =
-            !left.isNegative && left.inSeconds > 0 && !widget.hasOpenComplaint;
+        // 7.3: khiếu nại mở thì đơn chờ; đã đóng thì đơn tự hoàn tất ở lượt job kế (≤ 15 phút).
+        final held = widget.hasOpenComplaint || widget.hasClosedComplaint;
+        final canComplain = !left.isNegative && left.inSeconds > 0 && !held;
         return _box(
           AppColors.greenBg,
           AppColors.green,
@@ -671,9 +674,11 @@ class _NextActionState extends State<_NextAction> {
           'Hàng đã giao – kiểm tra và xác nhận',
           widget.hasOpenComplaint
               ? 'Đơn đang có khiếu nại mở. Đơn sẽ hoàn tất sau khi khiếu nại được đóng.'
+              : widget.hasClosedComplaint
+              ? 'Khiếu nại của bạn đã được xử lý xong. Đơn sẽ tự hoàn tất trong ít phút.'
               : 'Hàng ổn: xác nhận đã nhận hàng. Có vấn đề: khiếu nại (còn ${timeLeft(left)}). Xác nhận rồi sẽ không khiếu nại được; quá ${OrderRules.autoCompleteAfter.inHours} giờ đơn tự hoàn tất.',
           [
-            if (!widget.hasOpenComplaint)
+            if (!held)
               FilledButton(
                 onPressed: _busy
                     ? null
