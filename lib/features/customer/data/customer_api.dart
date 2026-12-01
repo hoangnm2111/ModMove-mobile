@@ -69,6 +69,17 @@ class CustomerApi {
   Future<OrderDetail> order(int id) async => OrderDetail.fromJson(await _api.get('/customer/Orders/$id') as Map<String, dynamic>);
   Future<OrderTracking> tracking(int id) async => OrderTracking.fromJson(await _api.get('/customer/Orders/$id/tracking') as Map<String, dynamic>);
 
+  /// Đường lái xe thật (polyline 5 chữ số) giữa hai điểm, như web. BE có cache, mỗi lần trượt cache tốn 1 lượt MapVina
+  /// và bị giới hạn 10 lần/phút/người (429). `null` khi MapVina không gửi hình đường.
+  Future<String?> route(GeoPoint from, GeoPoint to) async {
+    final j = await _api.get(
+      '/account/Route',
+      query: {'fromLatitude': from.latitude, 'fromLongitude': from.longitude, 'toLatitude': to.latitude, 'toLongitude': to.longitude},
+    ) as Map<String, dynamic>;
+    final polyline = j['polyline'] as String?;
+    return polyline == null || polyline.isEmpty ? null : polyline;
+  }
+
   Future<void> cancelOrder(int id, String reasonCode, String? reason) =>
       _api.post('/customer/Orders/$id/cancel', {'reasonCode': reasonCode, 'reason': (reason == null || reason.isEmpty) ? null : reason});
 

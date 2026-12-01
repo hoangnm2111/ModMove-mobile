@@ -821,7 +821,14 @@ class _TrackingCard extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 10),
-                RouteMap(pickup: t.pickup, dropoff: t.dropoff, driver: t.driver),
+                // Như web: đường thật từ tài xế tới nơi đang tới; bàn giao (không có toạ độ xe cũ) thì đường lấy → giao.
+                RouteMap(
+                  pickup: t.pickup,
+                  dropoff: t.dropoff,
+                  driver: t.driver,
+                  target: toHandover ? null : (toPickup ? t.pickup : t.dropoff),
+                  loadRoute: context.read<CustomerApi>().route,
+                ),
                 const SizedBox(height: 10),
                 // Bàn giao: API không trả toạ độ xe cũ nên chỉ mở được vị trí tài xế mới, không chỉ đường về điểm lấy/giao.
                 if (toHandover)

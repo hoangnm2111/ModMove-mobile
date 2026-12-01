@@ -10,6 +10,7 @@ import 'package:mapvina_gl/mapvina_gl.dart' as mv;
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../driver_trip/data/polyline.dart';
+import '../../../driver_trip/domain/entities/trip_models.dart' as trip;
 import '../../domain/entities/customer_models.dart';
 
 // Same start-up as the driver map: mapvina_gl resets the native key when a map is created, so the key is set
@@ -17,15 +18,35 @@ import '../../domain/entities/customer_models.dart';
 const _keyChannel = MethodChannel('vn.modmove/mapvina');
 const _emptyStyle = '{"version":8,"sources":{},"layers":[]}';
 const _loadTimeout = Duration(seconds: 12);
+// Like DriverMap: a road the backend has not cached costs one of MapVina Free's 200 routes/day, so a moving driver
+// gets a new road only every 1 km; in between the drawn road is trimmed to what lies ahead of the driver.
+const _roadRefreshMeters = 1000;
 
-/// Bản đồ lộ trình đặt xe: điểm lấy (cam), điểm giao (xanh) và đường đi BE trả về trong báo giá.
-/// Không có đường đi thì nối thẳng hai điểm. Bản đồ lỗi thì hiện ô báo và nút thử lại.
-/// [driver] (theo dõi đơn): chấm xanh dương của tài xế, dời chỗ mỗi khi vị trí mới tới.
+/// Bản đồ lộ trình: điểm lấy (cam), điểm giao (xanh) và đường đi thật.
+/// Đặt xe: đường có sẵn trong báo giá ([polyline]). Theo dõi đơn: [driver] (chấm xanh dương) và [target] là nơi tài xế
+/// đang tới, đường vẽ từ tài xế tới đó và hỏi BE qua [loadRoute]. Chưa có đường thật thì nối thẳng (nét mảnh, mờ).
+/// Bản đồ lỗi thì hiện ô báo và nút thử lại.
 class RouteMap extends StatefulWidget {
-  const RouteMap({super.key, required this.pickup, required this.dropoff, this.driver, this.polyline, this.height = 220});
+  const RouteMap({
+    super.key,
+    required this.pickup,
+    required this.dropoff,
+    this.driver,
+    this.target,
+    this.polyline,
+    this.loadRoute,
+    this.height = 220,
+  });
   final GeoPoint pickup, dropoff;
   final GeoPoint? driver;
+
+  /// Nơi tài xế đang tới (điểm lấy hoặc điểm giao). Có cả [driver] thì đường đi bắt đầu từ tài xế,
+  /// không thì đường đi là từ điểm lấy tới điểm giao.
+  final GeoPoint? target;
   final String? polyline;
+
+  /// Hỏi đường lái xe thật (polyline) khi không có sẵn [polyline]. Lỗi hoặc `null` thì nối thẳng.
+  final Future<String?> Function(GeoPoint from, GeoPoint to)? loadRoute;
   final double height;
 
   @override
@@ -40,29 +61,76 @@ class _RouteMapState extends State<RouteMap> {
   mv.Line? _line;
   mv.Circle? _from, _to, _car;
 
-  mv.LatLng _ll(double lat, double lng) => mv.LatLng(lat, lng);
-  mv.LatLng get _a => _ll(widget.pickup.latitude, widget.pickup.longitude);
-  mv.LatLng get _b => _ll(widget.dropoff.latitude, widget.dropoff.longitude);
+  /// Đường BE trả cho đoạn [_roadFrom] → [_roadTo].
+  List<mv.LatLng>? _road;
+  GeoPoint? _roadFrom, _roadTo;
+
+  mv.LatLng _ll(GeoPoint p) => mv.LatLng(p.latitude, p.longitude);
+  mv.LatLng get _a => _ll(widget.pickup);
+  mv.LatLng get _b => _ll(widget.dropoff);
+
+  bool get _given => widget.polyline?.isNotEmpty ?? false;
+
+  /// Hai đầu của đường đang vẽ.
+  (GeoPoint, GeoPoint) get _ends {
+    final d = widget.driver, t = widget.target;
+    return d != null && t != null ? (d, t) : (widget.pickup, widget.dropoff);
+  }
+
+  /// Đường thật của đoạn đang vẽ; `null` khi chưa có (vẽ đường thẳng).
+  List<mv.LatLng>? get _roadPoints {
+    if (_given) {
+      final road = _decode(widget.polyline!);
+      return road.length > 1 ? road : null;
+    }
+    return _roadTo == _ends.$2 ? _road : null;
+  }
 
   List<mv.LatLng> get _path {
-    final p = widget.polyline;
-    if (p == null || p.isEmpty) return [_a, _b];
-    final road = decodePolyline(p);
-    return road.length > 1 ? road.map((g) => _ll(g.latitude, g.longitude)).toList() : [_a, _b];
+    final (from, to) = _ends;
+    final start = _ll(from), end = _ll(to), road = _roadPoints;
+    return road == null ? [start, end] : [start, ..._ahead(start, road), end];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRoad();
   }
 
   @override
   void didUpdateWidget(RouteMap old) {
     super.didUpdateWidget(old);
     final moved =
-        old.pickup.latitude != widget.pickup.latitude ||
-        old.pickup.longitude != widget.pickup.longitude ||
-        old.dropoff.latitude != widget.dropoff.latitude ||
-        old.dropoff.longitude != widget.dropoff.longitude ||
+        old.pickup != widget.pickup ||
+        old.dropoff != widget.dropoff ||
+        old.target != widget.target ||
         old.polyline != widget.polyline;
     // Tài xế di chuyển thì chỉ dời chấm, giữ góc nhìn người dùng đang xem; lần đầu có GPS thì canh lại cho thấy cả xe.
-    final car = old.driver?.latitude != widget.driver?.latitude || old.driver?.longitude != widget.driver?.longitude;
+    final car = old.driver != widget.driver;
+    _loadRoad();
     if (moved || car) unawaited(_draw(fit: moved || old.driver == null));
+  }
+
+  /// Hỏi BE đường thật: lần đầu, khi đổi nơi tới, hoặc khi tài xế đã đi quá [_roadRefreshMeters] từ lần hỏi trước.
+  /// Trong lúc chờ vẫn vẽ đường cũ (cùng nơi tới) nên bản đồ không nháy sang đường thẳng.
+  void _loadRoad() {
+    final load = widget.loadRoute;
+    if (load == null || _given) return;
+    final (from, to) = _ends;
+    final sameTarget = _roadTo == to;
+    if (sameTarget && _roadFrom != null && _meters(_roadFrom!, from) < _roadRefreshMeters) return;
+    if (!sameTarget) _road = null; // đường cũ dẫn tới nơi khác
+    _roadFrom = from; // đặt trước khi gọi: lỗi (429, mất mạng) thì không hỏi lại ở mỗi lần vị trí đổi
+    _roadTo = to;
+    load(from, to).then<String?>((p) => p, onError: (_) => null).then((p) {
+      if (!mounted || p == null || _roadTo != to) return; // nơi tới đã đổi trong lúc chờ
+      final road = _decode(p);
+      if (road.length < 2) return;
+      final first = _road == null;
+      _road = road;
+      unawaited(_draw(fit: first)); // các lần làm mới sau không dời camera
+    });
   }
 
   Future<void> _onStyleLoaded() async {
@@ -90,12 +158,12 @@ class _RouteMapState extends State<RouteMap> {
     final map = _map;
     if (map == null || !_ready || !mounted) return;
     try {
-      final path = _path;
+      final path = _path, road = _roadPoints != null;
       final line = mv.LineOptions(
         geometry: path,
         lineColor: '#F66818',
-        lineWidth: path.length > 2 ? 5 : 3,
-        lineOpacity: path.length > 2 ? 1 : .6,
+        lineWidth: road ? 5 : 3,
+        lineOpacity: road ? 1 : .6,
       );
       if (_line == null) {
         _line = await map.addLine(line);
@@ -118,7 +186,7 @@ class _RouteMapState extends State<RouteMap> {
       _from = await dot(_from, _a, '#F66818');
       _to = await dot(_to, _b, '#1E9E5A');
       final d = widget.driver;
-      final car = d == null ? null : _ll(d.latitude, d.longitude);
+      final car = d == null ? null : _ll(d);
       if (car != null) {
         _car = await dot(_car, car, '#2563EB', radius: 9);
       } else if (_car != null) {
@@ -131,8 +199,8 @@ class _RouteMapState extends State<RouteMap> {
         await map.animateCamera(
           mv.CameraUpdate.newLatLngBounds(
             mv.LatLngBounds(
-              southwest: _ll(lats.reduce(math.min) - .002, lngs.reduce(math.min) - .002),
-              northeast: _ll(lats.reduce(math.max) + .002, lngs.reduce(math.max) + .002),
+              southwest: mv.LatLng(lats.reduce(math.min) - .002, lngs.reduce(math.min) - .002),
+              northeast: mv.LatLng(lats.reduce(math.max) + .002, lngs.reduce(math.max) + .002),
             ),
             left: 30,
             top: 30,
@@ -202,4 +270,24 @@ class _RouteMapState extends State<RouteMap> {
             ),
     ),
   );
+}
+
+List<mv.LatLng> _decode(String polyline) =>
+    decodePolyline(polyline).map((g) => mv.LatLng(g.latitude, g.longitude)).toList();
+
+double _meters(GeoPoint a, GeoPoint b) =>
+    trip.GeoPoint(a.latitude, a.longitude).distanceTo(trip.GeoPoint(b.latitude, b.longitude));
+
+/// Phần đường còn ở phía trước: bỏ các điểm trước điểm gần [me] nhất, để đường không vẽ lùi về chỗ tài xế đã qua.
+List<mv.LatLng> _ahead(mv.LatLng me, List<mv.LatLng> road) {
+  double d2(mv.LatLng p) {
+    final dy = p.latitude - me.latitude, dx = p.longitude - me.longitude;
+    return dy * dy + dx * dx;
+  }
+
+  var nearest = 0;
+  for (var i = 1; i < road.length; i++) {
+    if (d2(road[i]) < d2(road[nearest])) nearest = i;
+  }
+  return road.sublist(nearest);
 }
