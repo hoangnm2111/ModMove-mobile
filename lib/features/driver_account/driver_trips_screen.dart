@@ -9,7 +9,8 @@ import '../driver_trip/presentation/widgets/trip_components.dart';
 import 'driver_account_models.dart';
 import 'load_view.dart';
 
-/// Các chuyến được gán cho tài xế (api/driver/trips) kèm hoa hồng và thực nhận.
+/// Các chuyến được gán cho tài xế (api/driver/trips) kèm hoa hồng và thực nhận. Mục "Tất cả"
+/// còn có chuyến đã chuyển cho tài xế khác (DECISIONS 7.2), hiện "Đã có tài xế thay thế".
 class DriverTripsScreen extends StatefulWidget {
   const DriverTripsScreen({super.key});
   @override
@@ -72,7 +73,9 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
                     style: appText(
                       size: 12,
                       weight: FontWeight.w700,
-                      color: trip.status == 'Cancelled'
+                      color: trip.reassigned
+                          ? AppColors.muted
+                          : trip.status == 'Cancelled'
                           ? AppColors.red
                           : (trip.status == 'Completed'
                                 ? AppColors.green
@@ -135,20 +138,33 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
           int money(String key) => ((j[key] as num?) ?? 0).round();
           final histories = ((j['statusHistories'] as List?) ?? const [])
               .cast<Map>();
+          // DECISIONS 7.2: chuyến đã chuyển cho tài xế khác chỉ còn lịch sử đến lúc chuyển,
+          // không có số điện thoại và thu nhập (GB-37).
+          final reassigned = j['reassignedAway'] == true;
+          final reassignedAt = DateTime.tryParse('${j['reassignedAt']}');
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             children: [
               Text(
-                '#${j['orderCode']} · ${DriverTripSummary.statusLabels[j['orderStatus']] ?? j['orderStatus']}',
+                '#${j['orderCode']} · ${reassigned ? DriverTripSummary.reassignedLabel : DriverTripSummary.statusLabels[j['orderStatus']] ?? j['orderStatus']}',
                 style: appText(size: 18, weight: FontWeight.w800),
               ),
+              if (reassigned) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Điều phối viên đã chuyển chuyến này cho tài xế khác'
+                  '${reassignedAt == null ? '' : ' lúc ${dateTime(reassignedAt.toLocal())}'}'
+                  '. Bạn không nhận thu nhập cho chuyến này.',
+                  style: appText(size: 13, color: AppColors.secondary),
+                ),
+              ],
               const SizedBox(height: 12),
               _line('Điểm lấy', '${j['pickupAddress']}'),
               _line('Điểm giao', '${j['dropoffAddress']}'),
               _line('Khách hàng', '${j['customerName'] ?? ''}'),
-              _phone(j['customerPhone'] as String?),
+              if (!reassigned) _phone(j['customerPhone'] as String?),
               _line('Người nhận', '${j['receiverName'] ?? ''}'),
-              _phone(j['receiverPhone'] as String?),
+              if (!reassigned) _phone(j['receiverPhone'] as String?),
               _line(
                 'Quãng đường',
                 '${j['estimatedDistanceKm']} km · ${j['estimatedDurationMin']} phút',
