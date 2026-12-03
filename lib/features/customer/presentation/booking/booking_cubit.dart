@@ -193,8 +193,12 @@ class BookingState {
     this.estimateError,
     this.couponError,
     this.submitting = false,
+    this.senderFill = 0,
   });
   final int step;
+
+  /// Tăng mỗi lần người gửi được điền sẵn từ tài khoản: ô người gửi dựng lại để hiện giá trị mới.
+  final int senderFill;
   final BookingDraft draft;
 
   /// Có nháp cũ vừa được mở lại: màn đặt xe hỏi "Tiếp tục / Bắt đầu lại".
@@ -224,6 +228,7 @@ class BookingState {
     String? couponError,
     bool clearErrors = false,
     bool? submitting,
+    int? senderFill,
   }) => BookingState(
     step: step ?? this.step,
     draft: draft ?? this.draft,
@@ -238,6 +243,7 @@ class BookingState {
     estimateError: clearErrors ? null : (estimateError ?? this.estimateError),
     couponError: clearErrors ? null : (couponError ?? this.couponError),
     submitting: submitting ?? this.submitting,
+    senderFill: senderFill ?? this.senderFill,
   );
 }
 
@@ -260,10 +266,46 @@ class BookingCubit extends Cubit<BookingState> {
   Timer? _saveTimer;
   int _estimateSeq = 0;
 
+  /// Họ tên, SĐT chủ tài khoản đã điền sẵn vào người gửi (null = chưa nạp hồ sơ).
+  ({String name, String phone})? _sender;
+
+  /// Người gửi mặc định là chủ tài khoản: lấy hồ sơ (GET account/Profile) điền vào ô người gửi còn trống.
+  /// Không ghi đè thứ khách đã nhập; khách chưa đăng nhập hoặc lỗi mạng thì để trống như cũ.
+  Future<void> prefillSender() async {
+    try {
+      final p = await api.profile();
+      if (isClosed) return;
+      _sender = (name: p.fullName.trim(), phone: p.phoneNumber.trim());
+      _applySender();
+    } catch (_) {}
+  }
+
+  void _applySender() {
+    final s = _sender;
+    if (s == null) return;
+    final d = state.draft;
+    final name = d.senderName.trim().isEmpty ? s.name : d.senderName;
+    final phone = d.senderPhone.trim().isEmpty ? s.phone : d.senderPhone;
+    if (name == d.senderName && phone == d.senderPhone) return;
+    emit(state.copyWith(draft: d.copyWith(senderName: name, senderPhone: phone), senderFill: state.senderFill + 1));
+  }
+
+  /// Khách đã tự nhập gì chưa: người gửi điền sẵn từ tài khoản không tính, để khỏi lưu và hỏi lại một nháp trống.
+  bool _hasUserContent(BookingDraft d) {
+    final s = _sender;
+    if (s == null) return d.hasContent;
+    return d
+        .copyWith(
+          senderName: d.senderName.trim() == s.name ? '' : d.senderName,
+          senderPhone: d.senderPhone.trim() == s.phone ? '' : d.senderPhone,
+        )
+        .hasContent;
+  }
+
   /// Mở nháp cũ còn hạn (nếu có). Chỉ gọi khi màn đặt xe mở mà không có nháp sẵn.
   Future<void> restoreDraft() async {
     final saved = await store?.load();
-    if (saved == null || isClosed || state.draft.hasContent) return;
+    if (saved == null || isClosed || _hasUserContent(state.draft)) return;
     final draft = BookingDraft.fromJson(saved.json);
     if (!draft.hasContent) return;
     emit(state.copyWith(draft: draft, step: saved.step.clamp(0, 3), restored: true));
@@ -286,6 +328,7 @@ class BookingCubit extends Cubit<BookingState> {
         clearErrors: true,
       ),
     );
+    _applySender();
     unawaited(store?.clear());
   }
 
@@ -331,7 +374,7 @@ class BookingCubit extends Cubit<BookingState> {
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 400), () {
       final d = state.draft;
-      unawaited(d.hasContent ? s.save(d.toJson(), state.step) : s.clear());
+      unawaited(_hasUserContent(d) ? s.save(d.toJson(), state.step) : s.clear());
     });
   }
 
