@@ -30,21 +30,13 @@ class ActiveTripState {
   /// GB-52 (D-02): bán kính xác nhận đến điểm lấy hàng / hoàn tất giao hàng. Chỉ app kiểm tra, BE không kiểm tra lại.
   static double get arrivalRadiusM => AppRules.rules.arrivalRadiusMeters.toDouble();
 
-  /// GPS mới (nên đã có vị trí) và cách điểm giao không quá [arrivalRadiusM].
-  bool get atDropoff =>
-      fresh &&
-      session.trip != null &&
-      session.fix!.point.distanceTo(session.trip!.job.dropoffPoint) <=
-          arrivalRadiusM;
-  /// GPS mới và cách điểm lấy hàng không quá [arrivalRadiusM] (thu tiền người gửi chỉ làm được ở đây).
-  bool get atPickup =>
-      fresh &&
-      session.trip != null &&
-      session.fix!.point.distanceTo(session.trip!.job.pickupPoint) <=
-          arrivalRadiusM;
+  /// Thu tiền người nhận và hoàn tất giao hàng: không còn kiểm tra khoảng cách tới điểm giao hay GPS,
+  /// tài xế ở đâu cũng bấm được (chỉ cần đang có chuyến).
+  bool get atDropoff => session.trip != null;
+  /// Thu tiền người gửi: không còn kiểm tra khoảng cách tới điểm lấy hàng hay GPS.
+  bool get atPickup => session.trip != null;
+  /// "Đã đến điểm lấy hàng": không còn kiểm tra khoảng cách hay GPS, chỉ cần đúng bước và chuyến không tạm dừng.
   bool get canArrive =>
-      fresh &&
-      distance <= arrivalRadiusM &&
       session.trip?.stage == TripStage.accepted &&
       !paused &&
       !busy;
