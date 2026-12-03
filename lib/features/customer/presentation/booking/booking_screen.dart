@@ -49,7 +49,17 @@ class BookingScreen extends StatelessWidget {
         try {
           context.read<PlatformConfigCubit>().ensureLoaded();
         } catch (_) {}
-        cubit.loadLookups().then((_) => initial == null ? cubit.restoreDraft() : null);
+        bool signedInCustomer;
+        try {
+          signedInCustomer = context.read<AuthCubit>().state?.isCustomer == true;
+        } catch (_) {
+          signedInCustomer = false;
+        }
+        cubit.loadLookups().then((_) async {
+          if (initial == null) await cubit.restoreDraft();
+          // Sau khi mở nháp cũ, để chỉ điền vào ô người gửi còn trống
+          if (signedInCustomer) await cubit.prefillSender();
+        });
         return cubit;
       },
       child: _BookingView(onSignIn: onSignIn),
@@ -167,6 +177,7 @@ Future<bool> _ensureCustomer(BuildContext context, Future<Session?> Function()? 
     return false;
   }
   await cubit.loadCoupons();
+  await cubit.prefillSender();
   return true;
 }
 
@@ -351,12 +362,14 @@ class _RouteStep extends StatelessWidget {
               _Text(
                 label: 'Tên người gửi',
                 value: d.senderName,
+                refresh: context.select((BookingCubit c) => c.state.senderFill),
                 maxLength: OrderRules.maxContactName,
                 onChanged: (v) => cubit.update((x) => x.copyWith(senderName: v)),
               ),
               _Text(
                 label: 'Số điện thoại người gửi',
                 value: d.senderPhone,
+                refresh: context.select((BookingCubit c) => c.state.senderFill),
                 phone: true,
                 onChanged: (v) => cubit.update((x) => x.copyWith(senderPhone: v)),
               ),
@@ -449,17 +462,21 @@ class _Text extends StatelessWidget {
     this.number = false,
     this.multiline = false,
     this.maxLength,
+    this.refresh = 0,
   });
   final String label, value;
   final ValueChanged<String> onChanged;
   final bool phone, number, multiline;
   final int? maxLength;
+
+  /// Đổi khi giá trị được điền từ bên ngoài (người gửi lấy từ tài khoản), để ô hiện giá trị mới.
+  final int refresh;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
       // Nháp cũ được mở lại sau khi màn dựng xong: đổi key để ô hiện đúng giá trị mới.
-      key: ValueKey('$label|${context.select((BookingCubit c) => c.state.restored)}'),
+      key: ValueKey('$label|${context.select((BookingCubit c) => c.state.restored)}|$refresh'),
       initialValue: value,
       onChanged: onChanged,
       keyboardType: phone
