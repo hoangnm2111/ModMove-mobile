@@ -8,7 +8,6 @@ import '../widgets/driver_map.dart';
 import '../widgets/trip_components.dart';
 import '../widgets/trip_contact_actions.dart';
 import 'driver_simulation_sheet.dart';
-import '../../../../core/config/platform_config.dart';
 
 class PickupNavigationScreen extends StatelessWidget {
   const PickupNavigationScreen({super.key, required this.state});
@@ -228,21 +227,12 @@ class PickupNavigationScreen extends StatelessWidget {
                         ),
                       const SizedBox(height: 8),
                     ],
-                    if (!state.fresh)
-                      const TripError(
-                        'Chưa có vị trí GPS mới. Bật lại GPS để xác nhận đến điểm.',
-                      ),
                     if (state.error != null) TripError(state.error!),
                     if (state.receipt != null)
                       Notice(
                         state.receipt!,
                         icon: 'check',
                       ),
-                    Notice(
-                      'Chỉ xác nhận khi cách ${handover ? 'chỗ nhận bàn giao' : 'điểm lấy hàng'} không quá ${AppRules.rules.arrivalRadiusMeters} m.',
-                      icon: 'warning',
-                      peach: true,
-                    ),
                     const SizedBox(height: 12),
                     PrimaryButton(
                       handover ? 'Đã đến chỗ nhận bàn giao' : 'Đã đến điểm lấy hàng',
