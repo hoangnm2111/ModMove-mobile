@@ -542,7 +542,12 @@ class _CargoStep extends StatelessWidget {
                   ),
                 ],
               ),
-              Text('Kích thước món lớn nhất', style: appText(size: 12, color: AppColors.secondary)),
+              Text('Kích thước lớn nhất (cm)', style: appText(size: 12, color: AppColors.secondary)),
+              // Chỉ là hướng dẫn: ba số tạo thành hộp bao mọi món, nên kiểm tra xe chở được (GB-10) vẫn đúng.
+              Text(
+                'Dài: chiều dài của món dài nhất · Rộng: chiều rộng của món rộng nhất · Cao: chiều cao của món cao nhất.',
+                style: appText(size: 11, color: AppColors.muted),
+              ),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -585,7 +590,7 @@ class _CargoStep extends StatelessWidget {
           ),
         ),
         SectionCard(
-          title: 'Ảnh hàng hoá',
+          title: 'Ảnh hàng hoá (không bắt buộc)',
           child: PhotoPicker(
             label: 'Ảnh hàng',
             urls: d.photos,

@@ -576,7 +576,7 @@ class _NextActionState extends State<_NextAction> {
           AppColors.amber,
           'clock',
           'Đang tìm tài xế gần điểm lấy',
-          'Đơn hiển thị cho mọi tài xế đủ điều kiện; tài xế nhận trước được giao đơn. Không ai nhận trong ${AppRules.rules.matchingTimeoutMinutes} phút, đơn tự huỷ.',
+          'Đơn hiển thị cho mọi tài xế đủ điều kiện; tài xế nhận trước được giao đơn. Không ai nhận trong ${timeLeft(Duration(minutes: AppRules.rules.matchingTimeoutMinutes))}, đơn tự huỷ.',
           [cancel],
         );
       case OrderStatus.accepted:
@@ -594,7 +594,7 @@ class _NextActionState extends State<_NextAction> {
           AppColors.secondary,
           'navigation',
           'Tài xế đã đến điểm lấy',
-          'Tài xế đang kiểm hàng và chụp ảnh để bạn duyệt. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
+          'Tài xế đang kiểm hàng. Nếu tài xế chụp ảnh, bạn duyệt ảnh trước khi xe chạy. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
           [incident],
         );
       case OrderStatus.pickedUp:
@@ -895,16 +895,22 @@ class _ProofCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SectionCard(
     title: 'Ảnh lấy hàng & giao hàng',
-    trailing: Pill(toneOf(proofStatusTone, p.proofStatus)),
+    // DECISIONS 6.5: không có ảnh thì không có gì để duyệt, ẩn nhãn trạng thái ảnh.
+    trailing: p.pickupPhotoUrls.isEmpty ? null : Pill(toneOf(proofStatusTone, p.proofStatus)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Ảnh lấy hàng lần ${p.submissionCount}/5',
-          style: appText(size: 12.5, weight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        PhotoStrip(p.pickupPhotoUrls),
+        // DECISIONS 6.5: tài xế có thể không chụp ảnh lấy hàng.
+        if (p.pickupPhotoUrls.isEmpty)
+          Text('Tài xế không chụp ảnh lấy hàng.', style: appText(size: 12.5, color: AppColors.secondary))
+        else ...[
+          Text(
+            'Ảnh lấy hàng lần ${p.submissionCount}/5',
+            style: appText(size: 12.5, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          PhotoStrip(p.pickupPhotoUrls),
+        ],
         if (p.rejectionReason != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -1034,7 +1040,7 @@ class _RouteCargoCard extends StatelessWidget {
           '${o.cargo.quantity} kiện • ${o.cargo.weightKg} kg',
         ),
         KvRow(
-          'Món lớn nhất',
+          'Kích thước lớn nhất',
           '${o.cargo.lengthCm}×${o.cargo.widthCm}×${o.cargo.heightCm} cm',
         ),
         if (o.cargo.specialNotes != null)

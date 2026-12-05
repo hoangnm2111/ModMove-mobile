@@ -358,11 +358,12 @@ class BookingCubit extends Cubit<BookingState> {
         if (d.cargoType.isEmpty) return 'Chọn loại hàng.';
         if (d.description.trim().isEmpty) return 'Nhập mô tả hàng hoá.';
         if (d.quantity < 1 || d.weightKg <= 0) return 'Nhập số lượng và khối lượng hàng.';
-        if (d.lengthCm <= 0 || d.widthCm <= 0 || d.heightCm <= 0) return 'Nhập kích thước món lớn nhất.';
+        if (d.lengthCm <= 0 || d.widthCm <= 0 || d.heightCm <= 0) {
+          return 'Nhập đủ dài, rộng, cao (cm): dài của món dài nhất, rộng của món rộng nhất, cao của món cao nhất.';
+        }
         if ((cargoNotes(d) ?? '').length > OrderRules.maxSpecialNotes) {
           return 'Mô tả và ghi chú bốc xếp tổng cộng tối đa ${OrderRules.maxSpecialNotes} ký tự.';
         }
-        if (d.photos.length < OrderRules.minCargoPhotos) return 'Thêm ít nhất 1 ảnh hàng hoá.';
         return null;
       case 2:
         final v = state.vehicle;

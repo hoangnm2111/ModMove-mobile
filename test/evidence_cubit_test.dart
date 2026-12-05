@@ -78,6 +78,37 @@ void main() {
       expect(repo.current.trip!.stage, TripStage.inTransit);
     },
   );
+  test('no photos plus a full checklist can submit and the trip starts at once (DECISIONS 6.5)', () async {
+    final repo = await atPickup();
+    final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
+    addTearDown(() async {
+      await cubit.close();
+      await repo.close();
+    });
+    for (var i = 0; i < 4; i++) {
+      cubit.check(i, true);
+    }
+
+    expect(cubit.state.ready, isTrue);
+    await cubit.submit();
+    expect(cubit.state.error, isNull);
+    expect(repo.current.trip!.stage, TripStage.inTransit);
+  });
+  test('a photo that is not uploaded yet blocks the submit (DECISIONS 6.5)', () async {
+    final repo = await atPickup();
+    final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
+    addTearDown(() async {
+      await cubit.close();
+      await repo.close();
+    });
+    await repo.simulate(TripSimulation.uploadFailure);
+    await cubit.pick(CargoPhotoKind.overall, CargoPhotoSource.sample);
+    for (var i = 0; i < 4; i++) {
+      cubit.check(i, true);
+    }
+
+    expect(cubit.state.ready, isFalse);
+  });
   test(
     'rejection retains photos but requires retaking before resubmission',
     () async {

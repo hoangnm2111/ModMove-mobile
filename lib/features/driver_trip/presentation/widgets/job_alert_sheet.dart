@@ -57,12 +57,19 @@ class JobAlertSheet extends StatelessWidget {
                               backgroundColor: AppColors.peach,
                             ),
                           ),
-                          Text(
-                            offerTimeLeft(state.seconds),
-                            style: appText(
-                              size: 20,
-                              weight: FontWeight.w700,
-                              color: AppColors.orange,
+                          // "24:00:00" (DECISIONS 3.2) rộng hơn vòng tròn: thu nhỏ chữ, giữ một dòng.
+                          Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                offerTimeLeft(state.seconds),
+                                style: appText(
+                                  size: 20,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.orange,
+                                ),
+                              ),
                             ),
                           ),
                         ],

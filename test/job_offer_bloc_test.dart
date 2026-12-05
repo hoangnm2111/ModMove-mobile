@@ -6,7 +6,7 @@ import 'package:modmove_mobile/features/driver_trip/presentation/bloc/job_offer_
 
 void main() {
   test(
-    'offer uses one absolute 10-minute matching deadline across reopen and background (K-02)',
+    'offer uses one absolute one-day matching deadline across reopen and background (K-02, DECISIONS 3.2)',
     () {
       fakeAsync((async) {
         final start = DateTime(2026, 11, 8, 9);
@@ -20,11 +20,11 @@ void main() {
         async.elapse(Duration.zero);
         bloc.add(OfferOpened(repo.current.jobs.first.id));
         async.elapse(Duration.zero);
-        expect(bloc.state.seconds, 600);
+        expect(bloc.state.seconds, 86400);
         final deadline = bloc.state.offer!.deadline;
         final firstId = bloc.state.offer!.job.id;
         async.elapse(const Duration(seconds: 7));
-        expect(bloc.state.seconds, 593);
+        expect(bloc.state.seconds, 86393);
         bloc.add(OfferOpened(repo.current.jobs.last.id));
         async.elapse(Duration.zero);
         bloc.add(OfferOpened(firstId));
@@ -34,7 +34,7 @@ void main() {
         async.elapse(Duration.zero);
         expect(bloc.state.offer!.deadline, deadline);
         repo.setForeground(false);
-        async.elapse(const Duration(seconds: 594));
+        async.elapse(const Duration(seconds: 86394));
         expect(bloc.state.seconds, 0);
         expect(bloc.state.canAccept, isFalse);
         expect(bloc.state.status, OfferStatus.expired);

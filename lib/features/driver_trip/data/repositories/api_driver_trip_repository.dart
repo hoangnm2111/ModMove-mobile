@@ -35,7 +35,7 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
   final Future<bool> Function(bool)? availabilityGateway;
   final Duration pollInterval;
 
-  /// GB-08 (K-02): đơn phát cho mọi tài xế trong bán kính, ai nhận trước được; BE tự huỷ sau 10 phút không ai nhận.
+  /// GB-08 (K-02): đơn phát cho mọi tài xế trong bán kính, ai nhận trước được; BE tự huỷ khi hết hạn ghép (1 ngày, DECISIONS 3.2) không ai nhận.
   /// Hạn thật lấy từ `matchingExpiresAt`; giá trị này chỉ dùng khi BE không trả hạn.
   final Duration? _offerWindow;
   Duration get offerWindow => _offerWindow ?? JobOffer.matchingWindow;
@@ -728,8 +728,8 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (!trip.editable) {
       throw const TripFailure('Không thể gửi ảnh ở trạng thái hiện tại.');
     }
-    if (evidence.length < 2) {
-      throw TripFailure('Cần tải đủ ${AppRules.rules.minPickupPhotos} ảnh bằng chứng.');
+    if (trip.review == EvidenceReview.rejected && evidence.isEmpty) {
+      throw const TripFailure('Khách đã từ chối ảnh trước: chụp lại ít nhất 1 ảnh.'); // DECISIONS 6.5
     }
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     if (trip.job.payment == PaymentMethod.cashSender && !trip.job.paid) {

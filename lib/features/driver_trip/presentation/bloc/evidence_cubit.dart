@@ -38,7 +38,7 @@ class EvidenceState {
   int get uploadedCount =>
       items.values.where((item) => item.uploaded != null).length;
   bool get ready =>
-      !busy && uploadedCount == 2 && checklist.every((item) => item);
+      !busy && items.values.every((item) => item.uploaded != null) && checklist.every((item) => item); // ảnh không bắt buộc (DECISIONS 6.5), ảnh đã chọn thì phải tải xong
   EvidenceState copyWith({
     Map<CargoPhotoKind, EvidenceItem>? items,
     List<bool>? checklist,

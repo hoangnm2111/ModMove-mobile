@@ -163,6 +163,16 @@ void main() {
       expect(cubit(cargo).validate(1), isNull);
     });
 
+    test('ảnh hàng không bắt buộc (DECISIONS 2.10)', () {
+      final cargo = _route.copyWith(cargoType: 'GOODS', description: 'Tủ lạnh', weightKg: 10, lengthCm: 10, widthCm: 10, heightCm: 10);
+      expect(cubit(cargo).validate(1), isNull);
+    });
+
+    test('thiếu kích thước thì nhắc nhập dài, rộng, cao theo món dài/rộng/cao nhất', () {
+      final cargo = _route.copyWith(cargoType: 'GOODS', description: 'Tủ lạnh', weightKg: 10, lengthCm: 10, widthCm: 10);
+      expect(cubit(cargo).validate(1), contains('dài của món dài nhất, rộng của món rộng nhất, cao của món cao nhất'));
+    });
+
     test('bước thanh toán cần cả cam kết hàng cấm và chính sách bảo hành', () {
       expect(
         cubit(_route.copyWith(agreedWarranty: true)).validate(3),

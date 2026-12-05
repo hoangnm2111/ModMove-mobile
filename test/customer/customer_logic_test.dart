@@ -16,6 +16,8 @@ void main() {
     test('timeLeft', () {
       expect(timeLeft(const Duration(hours: 3, minutes: 12)), '3 giờ 12 phút');
       expect(timeLeft(const Duration(minutes: 8)), '8 phút');
+      expect(timeLeft(const Duration(hours: 24)), '24 giờ'); // DECISIONS 3.2: hạn ghép 1 ngày
+      expect(timeLeft(const Duration(minutes: 90)), '1 giờ 30 phút');
       expect(timeLeft(const Duration(seconds: -1)), 'đã hết hạn');
     });
   });

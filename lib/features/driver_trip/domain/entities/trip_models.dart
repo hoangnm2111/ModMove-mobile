@@ -266,7 +266,7 @@ class DeliveryJob {
   int get net => fare - commission;
   bool get cash => payment != PaymentMethod.payos;
   bool expiredAt(DateTime now) =>
-      !now.isBefore(createdAt.add(const Duration(minutes: 10)));
+      !now.isBefore(createdAt.add(JobOffer.matchingWindow));
 }
 
 class JobOffer {
@@ -282,9 +282,12 @@ class JobOffer {
       .clamp(0, matchingWindow.inSeconds);
 }
 
-/// "9:05" – thời gian còn lại của đơn đang chờ ghép.
-String offerTimeLeft(int seconds) =>
-    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+/// "9:05", hoặc "23:59:05" khi còn từ 1 giờ (hạn ghép 1 ngày, DECISIONS 3.2) – thời gian còn lại của đơn đang chờ ghép.
+String offerTimeLeft(int seconds) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
+  return h > 0 ? '$h:${two(m)}:${two(s)}' : '$m:${two(s)}';
+}
 
 class CargoPhoto {
   CargoPhoto({required this.kind, required this.name, required Uint8List bytes})

@@ -36,6 +36,8 @@ class CargoInspectionScreen extends StatelessWidget {
               key: const Key('submit-inspection'),
               busy: state.busy,
               onPressed: state.ready && (!needsCash || state.cashCollected) && !tripState.paused
+                      // DECISIONS 6.5: ảnh không bắt buộc, trừ lần gửi lại sau khi khách từ chối
+                      && (trip.review != EvidenceReview.rejected || state.uploadedCount > 0)
                   ? context.read<EvidenceCubit>().submit
                   : null,
             ),
@@ -48,15 +50,15 @@ class CargoInspectionScreen extends StatelessWidget {
             IncidentBanner(trip),
             if (job.handover)
               Notice(
-                'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng rồi chụp lại '
-                '${AppRules.rules.minPickupPhotos} ảnh. Ghi rõ chênh lệch (nếu có) vào ghi chú.'
+                'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng; nên chụp lại ảnh hàng '
+                '(không bắt buộc). Ghi rõ chênh lệch (nếu có) vào ghi chú.'
                 '${job.cash && job.paid ? ' Nhận lại tiền mặt tài xế trước đã thu.' : ''}',
                 key: const Key('handover-inspection'),
                 icon: 'truck',
               ),
             if (trip.review == EvidenceReview.rejected)
               TripError(
-                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ${AppRules.rules.minPickupPhotos} ảnh trước khi gửi.',
+                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ít nhất 1 ảnh trước khi gửi.',
               ),
             if (state.error != null) TripError(state.error!),
             if (tripState.error != null) TripError(tripState.error!),
@@ -185,7 +187,11 @@ class CargoInspectionScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/2', size: 15),
+            SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/2 (không bắt buộc)', size: 15),
+            Text(
+              'Có ảnh thì khách duyệt ảnh trước khi xe chạy; không có ảnh thì xe chạy ngay.',
+              style: appText(size: 12, color: AppColors.secondary),
+            ),
             const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

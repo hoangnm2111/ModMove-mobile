@@ -49,7 +49,8 @@ String timeAgo(DateTime d, [DateTime? now]) {
 String timeLeft(Duration d) {
   if (d.isNegative || d.inSeconds == 0) return 'đã hết hạn';
   final h = d.inHours, m = d.inMinutes % 60;
-  return h > 0 ? '$h giờ $m phút' : '${d.inMinutes < 1 ? 1 : m} phút';
+  if (h > 0) return m > 0 ? '$h giờ $m phút' : '$h giờ';
+  return '${d.inMinutes < 1 ? 1 : m} phút';
 }
 
 /// Đếm ngược mm:ss.
