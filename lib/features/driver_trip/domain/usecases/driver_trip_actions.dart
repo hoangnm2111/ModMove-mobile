@@ -16,11 +16,7 @@ class DriverTripActions {
     if (checklist.length != 4 || checklist.any((item) => !item)) {
       throw const TripFailure('Hoàn tất 4 mục kiểm tra trước khi xác nhận.');
     }
-    if (evidence.map((item) => item.kind).toSet().length < 2) {
-      throw const TripFailure(
-        'Cần ảnh toàn bộ hàng và ảnh hàng đã cố định trên xe.',
-      );
-    }
+    // DECISIONS 6.5: ảnh không bắt buộc; lần gửi lại sau khi khách từ chối do repository chặn.
     return repository.submitInspection(
       evidence: evidence,
       checklist: checklist,

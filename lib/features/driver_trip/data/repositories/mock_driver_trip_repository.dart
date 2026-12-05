@@ -359,10 +359,12 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (!trip.editable) {
       throw const TripFailure('Không thể gửi ảnh ở trạng thái hiện tại.');
     }
-    if (checklist.length != 4 ||
-        checklist.any((item) => !item) ||
-        evidence.map((item) => item.kind).toSet().length < 2) {
-      throw const TripFailure('Hoàn tất kiểm tra và tải đủ 2 ảnh bằng chứng.');
+    if (checklist.length != 4 || checklist.any((item) => !item)) {
+      throw const TripFailure('Hoàn tất danh sách kiểm tra.');
+    }
+    // DECISIONS 6.5: ảnh không bắt buộc, trừ khi khách vừa từ chối ảnh.
+    if (trip.review == EvidenceReview.rejected && evidence.isEmpty) {
+      throw const TripFailure('Khách đã từ chối ảnh trước: chụp lại ít nhất 1 ảnh.');
     }
     for (final photo in evidence) {
       if (_uploads[photo.reference] != (trip.job.id, photo.kind)) {
@@ -383,8 +385,8 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     }
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     _trip = trip.copyWith(
-      stage: TripStage.pickedUp,
-      review: EvidenceReview.pending,
+      stage: evidence.isEmpty ? TripStage.inTransit : TripStage.pickedUp,
+      review: evidence.isEmpty ? EvidenceReview.approved : EvidenceReview.pending,
       attempts: trip.attempts + 1,
       submittedAt: now,
       evidence: evidence,

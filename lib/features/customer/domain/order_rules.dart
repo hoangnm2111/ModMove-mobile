@@ -14,9 +14,6 @@ abstract final class OrderRules {
   static int get maxPhotoBytes => _r.maxPhotoSizeMb * 1024 * 1024;
   static int get maxPhotoMb => _r.maxPhotoSizeMb;
 
-  /// BE bắt buộc ít nhất 1 ảnh hàng hoá (validator tạo đơn).
-  static const minCargoPhotos = 1;
-
   /// Ghi chú hàng hoá (mô tả + ghi chú bốc xếp) và ghi chú từng điểm: BE cũng kiểm tra lại.
   static int get maxSpecialNotes => _r.maxOrderNoteLength;
   static int get maxNote => _r.maxOrderNoteLength;

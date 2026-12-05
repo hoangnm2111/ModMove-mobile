@@ -99,6 +99,7 @@ const errorMessages = <String, String>{
   'OUT_OF_RADIUS': 'Đơn nằm ngoài vùng nhận đơn của bạn.',
   'INSUFFICIENT_DEPOSIT': 'Tiền cọc chưa đủ để nhận đơn này. Hãy nạp thêm cọc.',
   'PICKUP_PHOTO_LIMIT': 'Đã gửi ảnh lấy hàng đủ 5 lần. Hãy báo sự cố để điều phối viên xử lý.',
+  'PICKUP_PHOTOS_REQUIRED': 'Khách đã từ chối ảnh trước. Hãy chụp lại ít nhất 1 ảnh.',
   'CASH_COLLECTION_NOT_ALLOWED': 'Chưa tới bước thu tiền mặt của đơn này.',
   'ORDER_ALREADY_PAID': 'Đơn này đã được xác nhận thu tiền.',
   'CASH_NOT_COLLECTED': 'Hãy xác nhận đã thu tiền mặt trước khi hoàn tất giao hàng.',

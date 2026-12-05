@@ -301,8 +301,10 @@ class FakeBackend {
           },
         });
       case 'post /driver/trips/7/pickup':
-        orderStatus = 'PickedUp';
-        proofStatus = 'Pending';
+        // DECISIONS 6.5: không ảnh thì BE cho chạy luôn, không chờ khách duyệt.
+        final noPhotos = ((bodies[key] as Map)['photoUrls'] as List).isEmpty;
+        orderStatus = noPhotos ? 'InTransit' : 'PickedUp';
+        proofStatus = noPhotos ? 'Verified' : 'Pending';
         pickupSubmissions++;
         return http.Response('', 204);
     }
@@ -594,6 +596,58 @@ void main() {
     expect((env.backend.bodies['post /driver/trips/7/deliver'] as Map)['deliveryPhotoUrl'], contains('pod.jpg'));
     expect(repository.current.trip, isNull);
     expect(repository.current.notice, contains('MM20261110007'));
+  });
+
+  test('xác nhận lấy hàng không ảnh: gửi photoUrls rỗng, chuyến chạy luôn (DECISIONS 6.5)', () async {
+    final env = _setup();
+    final repository = ApiDriverTripRepository(
+      api: env.api,
+      location: _FixedLocation(),
+      access: const DriverAccess(approved: true, active: true),
+      pollInterval: const Duration(hours: 1),
+    );
+    addTearDown(repository.close);
+    repository.onSessionChanged(isDriver: true);
+    await repository.refresh();
+    await repository.openOffer('7');
+    await repository.acceptOffer('7');
+    await repository.arrive();
+
+    await repository.submitInspection(evidence: const [], checklist: const [true, true, true, true], note: '', cashCollected: true);
+
+    expect((env.backend.bodies['post /driver/trips/7/pickup'] as Map)['photoUrls'], isEmpty);
+    expect(repository.current.trip!.stage, TripStage.inTransit);
+  });
+
+  test('khách đã từ chối ảnh thì không gửi lại 0 ảnh, không gọi BE (DECISIONS 6.5)', () async {
+    final env = _setup();
+    final repository = ApiDriverTripRepository(
+      api: env.api,
+      location: _FixedLocation(),
+      access: const DriverAccess(approved: true, active: true),
+      pollInterval: const Duration(hours: 1),
+    );
+    addTearDown(repository.close);
+    repository.onSessionChanged(isDriver: true);
+    await repository.refresh();
+    await repository.openOffer('7');
+    await repository.acceptOffer('7');
+    await repository.arrive();
+    await repository.submitInspection(
+      evidence: const [UploadedEvidence(CargoPhotoKind.overall, 'https://x/1.jpg')],
+      checklist: const [true, true, true, true],
+      note: '',
+      cashCollected: true,
+    );
+    env.backend.proofStatus = 'Rejected';
+    await repository.refresh();
+    final calls = env.backend.requests.where((r) => r == 'post /driver/trips/7/pickup').length;
+
+    await expectLater(
+      repository.submitInspection(evidence: const [], checklist: const [true, true, true, true], note: '', cashCollected: true),
+      throwsA(isA<TripFailure>()),
+    );
+    expect(env.backend.requests.where((r) => r == 'post /driver/trips/7/pickup').length, calls);
   });
 
   test('liên hệ ở điểm lấy là người gửi; đơn cũ chưa có người gửi thì là khách đặt', () async {
