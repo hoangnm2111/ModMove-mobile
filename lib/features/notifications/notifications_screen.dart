@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -45,7 +47,7 @@ class NotificationBell extends StatelessWidget {
   );
 }
 
-/// Hộp thông báo của phiên: mới nhất trước. Mở màn hình là đánh dấu đã đọc hết; chạm một mục để tới màn hình liên quan.
+/// Hộp thông báo (server lưu mọi thông báo, B17): mới nhất trước. Mở màn hình là đánh dấu đã đọc hết; chạm một mục để tới màn hình liên quan.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.onOpen});
   final void Function(AppNotice) onOpen;
@@ -58,7 +60,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<NotificationCubit>().markAllRead();
+      if (mounted) unawaited(context.read<NotificationCubit>().openInbox());
     });
   }
 

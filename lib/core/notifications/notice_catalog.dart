@@ -96,7 +96,7 @@ int _noticeSeq = 0;
 
 /// Dựng thông báo từ mã `type`. Chữ của server (`title`/`body`) được dùng nguyên văn; thiếu thì dùng chữ dự phòng
 /// của danh mục (điền `{key}` từ [data], khoá thiếu thì bỏ trống). Mã lạ vẫn hiện chữ của server, mức info, không có đích.
-AppNotice noticeFor(String type, {Map<String, String> data = const {}, String? title, String? body, DateTime? at}) {
+AppNotice noticeFor(String type, {Map<String, String> data = const {}, String? title, String? body, DateTime? at, bool backend = false}) {
   final entry = noticeCatalog[type];
   final time = at ?? DateTime.now();
   // Số trong chữ dự phòng lấy từ BE (AppRules), không gõ cứng trong danh mục.
@@ -113,5 +113,33 @@ AppNotice noticeFor(String type, {Map<String, String> data = const {}, String? t
     data: data,
     at: time,
     persist: persistedTypes.contains(type),
+    backend: backend,
+  );
+}
+
+/// Một dòng của `GET api/account/notifications` (`{ id, type, title, body, data, createdAt, isRead }`) → thông báo.
+/// Dòng thiếu `id` hoặc `type` thì bỏ qua (null) để một dòng hỏng không làm hỏng cả danh sách.
+AppNotice? noticeFromServer(Object? json) {
+  if (json is! Map) return null;
+  final id = json['id'];
+  final type = json['type'];
+  if (id is! num || type is! String || type.isEmpty) return null;
+  final raw = json['data'];
+  final data = raw is Map ? {for (final e in raw.entries) '${e.key}': '${e.value}'} : <String, String>{};
+  final created = DateTime.tryParse('${json['createdAt']}')?.toLocal() ?? DateTime.now();
+  final base = noticeFor(type, data: data, title: json['title'] as String?, body: json['body'] as String?, at: created, backend: true);
+  return AppNotice(
+    id: 'srv_${id.toInt()}',
+    type: base.type,
+    title: base.title,
+    body: base.body,
+    kind: base.kind,
+    target: base.target,
+    data: base.data,
+    at: created,
+    persist: true,
+    read: json['isRead'] == true,
+    serverId: id.toInt(),
+    backend: true,
   );
 }

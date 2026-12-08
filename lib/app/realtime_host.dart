@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/notifications/notification_cubit.dart';
 import '../core/notifications/realtime_source.dart';
 import '../core/session/session_store.dart';
 import '../features/auth/presentation/auth_cubit.dart';
@@ -16,7 +17,7 @@ class RealtimeHost extends StatefulWidget {
   State<RealtimeHost> createState() => _RealtimeHostState();
 }
 
-class _RealtimeHostState extends State<RealtimeHost> {
+class _RealtimeHostState extends State<RealtimeHost> with WidgetsBindingObserver {
   late final RealtimeBridge _bridge;
   StreamSubscription<Session?>? _subscription;
   int? _userId;
@@ -28,6 +29,13 @@ class _RealtimeHostState extends State<RealtimeHost> {
     _bridge = context.read<RealtimeBridge>();
     _subscription = auth.stream.listen(_onSession);
     _onSession(auth.state);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Mở lại app từ nền: thông báo đến lúc app bị tạm dừng (SignalR có thể đã rớt) nằm ở server, tải lại cho chuông đúng.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _userId != null) unawaited(context.read<NotificationCubit>().refresh());
   }
 
   void _onSession(Session? session) {
@@ -47,6 +55,7 @@ class _RealtimeHostState extends State<RealtimeHost> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_subscription?.cancel());
     unawaited(_bridge.stop());
     super.dispose();

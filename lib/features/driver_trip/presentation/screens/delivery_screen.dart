@@ -18,6 +18,12 @@ import '../../../../core/config/platform_config.dart';
 bool senderCashMissing(DeliveryJob job, ActiveTrip trip) =>
     job.payment == PaymentMethod.cashSender && !trip.cashCollected && job.fare > 0;
 
+/// Câu giới hạn khoảng cách theo việc còn lại ở bước này: còn tiền mặt phải thu thì nhắc thu tiền; tiền đã thu ở điểm lấy
+/// (người gửi trả) hoặc đã trả PayOS thì chỉ còn hoàn tất giao hàng.
+String deliveryRadiusNotice(bool needCash, int radiusMeters) => needCash
+    ? 'Chỉ thu tiền và hoàn tất khi cách điểm giao không quá $radiusMeters m.'
+    : 'Chỉ hoàn tất giao hàng khi cách điểm giao không quá $radiusMeters m.';
+
 /// Đơn đã `InTransit` (khách xác nhận hàng): đến điểm giao → thu COD (nếu có) → ảnh giao hàng (POD).
 class DeliveryScreen extends StatefulWidget {
   const DeliveryScreen({super.key, required this.state, this.photos});
@@ -271,7 +277,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                 ),
               if (!ActiveTripState.radiusCheckOff)
                 Notice(
-                  'Chỉ thu tiền và hoàn tất khi cách điểm giao không quá ${AppRules.rules.arrivalRadiusMeters} m.',
+                  deliveryRadiusNotice(needCash, AppRules.rules.arrivalRadiusMeters),
                   icon: 'warning',
                   peach: true,
                 ),

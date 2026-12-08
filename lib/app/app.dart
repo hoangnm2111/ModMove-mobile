@@ -20,6 +20,7 @@ import 'realtime_host.dart';
 import '../core/notifications/app_notice.dart';
 import '../core/notifications/notice_catalog.dart';
 import '../core/notifications/notification_cubit.dart';
+import '../core/notifications/notification_inbox.dart';
 import '../core/notifications/realtime_source.dart';
 import '../core/widgets/notice_banner.dart';
 import '../features/notifications/notifications_screen.dart';
@@ -186,7 +187,7 @@ class ModMoveApp extends StatelessWidget {
       ],
       child: MultiBlocProvider(
         providers: [
-          BlocProvider(create: (_) => NotificationCubit()),
+          BlocProvider(create: (c) => NotificationCubit(inbox: RemoteNotificationInbox(c.read<ApiClient>()))),
           BlocProvider(
             create: (c) {
               final notices = c.read<NotificationCubit>();
@@ -206,6 +207,7 @@ class ModMoveApp extends StatelessWidget {
                       },
                       title: message.title,
                       body: message.body,
+                      backend: true,
                     ),
                   );
                   return true;

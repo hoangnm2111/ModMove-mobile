@@ -176,6 +176,8 @@ class RealtimeBridge {
     _subscription = _source.notifications.listen(_onPayload, onError: (_) {});
     // Đọc token ở MỖI lần kết nối (kể cả nối lại), refresh trước nếu sắp hết hạn.
     await _source.start(_token ?? () async => _sessions.current?.accessToken);
+    // Mới đăng nhập hoặc mở lại app: lấy những thông báo đã đến lúc app tắt hoặc mất mạng.
+    unawaited(_cubit.refresh());
   }
 
   /// Đăng xuất / hết phiên: ngắt kết nối, bỏ nghe và xoá hộp thông báo.
@@ -194,7 +196,9 @@ class RealtimeBridge {
     final raw = payload['data'];
     final data = raw is Map ? {for (final e in raw.entries) '${e.key}': '${e.value}'} : <String, String>{};
     String? text(Object? v) => v is String ? v : null;
-    final AppNotice notice = noticeFor(type, data: data, title: text(payload['title']), body: text(payload['body']));
+    final AppNotice notice = noticeFor(type, data: data, title: text(payload['title']), body: text(payload['body']), backend: true);
     _cubit.push(notice);
+    // Server đã lưu bản này: tải lại danh sách để chuông đếm đúng cả những thông báo đã lỡ.
+    unawaited(_cubit.refresh());
   }
 }

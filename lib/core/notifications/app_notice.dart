@@ -18,6 +18,8 @@ class AppNotice {
     required this.at,
     this.persist = false,
     this.read = false,
+    this.serverId,
+    this.backend = false,
   });
 
   final String id, type, title, body;
@@ -26,11 +28,30 @@ class AppNotice {
   final Map<String, String> data;
   final DateTime at;
 
-  /// `true`: lưu vào hộp thông báo (chỉ trong phiên). Thông báo kết quả thao tác nhỏ thì không lưu.
+  /// `true`: lưu vào hộp thông báo. Thông báo kết quả thao tác nhỏ thì không lưu.
   final bool persist;
   final bool read;
 
-  AppNotice copyWith({bool? read}) => AppNotice(id: id, type: type, title: title, body: body, kind: kind, target: target, data: data, at: at, persist: persist, read: read ?? this.read);
+  /// Id dòng trên server (`user_notifications`); null với thông báo chỉ có trong phiên.
+  final int? serverId;
+
+  /// `true`: do BE gửi (SignalR/FCM). Server cũng lưu bản này, nên khi tải danh sách từ server thì bản trong phiên bị thay.
+  final bool backend;
+
+  AppNotice copyWith({bool? read}) => AppNotice(
+    id: id,
+    type: type,
+    title: title,
+    body: body,
+    kind: kind,
+    target: target,
+    data: data,
+    at: at,
+    persist: persist,
+    read: read ?? this.read,
+    serverId: serverId,
+    backend: backend,
+  );
 
   /// Mã đơn (số nguyên dương) trong `data.orderId`; thiếu hoặc không hợp lệ thì null.
   int? get orderId {
