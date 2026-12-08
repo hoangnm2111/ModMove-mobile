@@ -425,13 +425,14 @@ class _RouteStep extends StatelessWidget {
   }
 }
 
-/// Ô địa chỉ có gợi ý (Photon) nhưng vẫn cho gõ tự do.
+/// Ô địa chỉ có gợi ý (MapVina qua BE, Photon dự phòng) nhưng vẫn cho gõ tự do.
 class _AddressField extends StatelessWidget {
   const _AddressField({required this.label, required this.value, required this.onChanged, this.required = false});
   final String label, value;
   final bool required;
   final ValueChanged<String> onChanged;
-  static final _search = AddressSearch();
+  /// Mỗi CustomerApi một bộ gợi ý: nhớ "BE đang hỏng" giữa các lần gõ và giữa hai ô địa chỉ, nhưng không dính sang phiên khác.
+  static final _searches = Expando<AddressSearch>();
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -441,10 +442,12 @@ class _AddressField extends StatelessWidget {
       initialValue: TextEditingValue(text: value),
       optionsBuilder: (v) async {
         final q = v.text;
+        final api = context.read<BookingCubit>().api;
         await Future<void>.delayed(const Duration(milliseconds: 350));
         if (q.trim().length < 3) return const [];
         try {
-          return await _search.search(q);
+          final search = _searches[api] ??= AddressSearch(backend: api.searchPlaces);
+          return await search.search(q);
         } catch (_) {
           return const [];
         }

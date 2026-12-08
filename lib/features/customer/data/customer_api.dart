@@ -21,6 +21,12 @@ class CustomerApi {
   /// Phí bốc xếp, tiền cọc, bán kính ghép đơn và các giới hạn nghiệp vụ do BE giữ (không cần đăng nhập).
   Future<PlatformConfig> publicConfig() async => PlatformConfig.fromJson(await _api.get('/public/Config') as Map<String, dynamic>);
 
+  /// Gợi ý địa chỉ khi gõ (MapVina qua BE, key ở server): nhãn đầy đủ để khách chọn. Danh sách rỗng = không có nơi nào khớp.
+  Future<List<String>> searchPlaces(String query) async {
+    final data = await _api.get('/public/Places/search', query: {'q': query}) as List;
+    return [for (final e in data) if ((e as Map<String, dynamic>)['address'] is String && (e['address'] as String).isNotEmpty) e['address'] as String];
+  }
+
   Future<List<LookupItem>> banks() async => _items(await _api.get('/public/Lookups/banks'), LookupItem.fromJson);
   Future<List<LookupItem>> complaintReasons() async => _items(await _api.get('/public/Lookups/complaint-reasons'), LookupItem.fromJson);
   Future<List<LookupItem>> policies() async => _items(await _api.get('/public/Policies'), LookupItem.fromJson);
