@@ -23,6 +23,8 @@ class CargoInspectionScreen extends StatelessWidget {
       final job = trip.job;
       // Đã thu rồi (VD tài xế trước thu trước khi đổi tài xế, 7.2) thì không bắt thu lại; repository cũng bỏ qua khi đã Paid.
       final needsCash = job.payment == PaymentMethod.cashSender && !job.paid;
+      // GB-11, DECISIONS 6.5: khách chọn lúc đặt đơn có duyệt ảnh lấy hàng hay không.
+      final requiredPhotos = job.requiredPickupPhotos;
       return Scaffold(
         appBar: AppHeader(
           'Kiểm tra hàng',
@@ -36,8 +38,7 @@ class CargoInspectionScreen extends StatelessWidget {
               key: const Key('submit-inspection'),
               busy: state.busy,
               onPressed: state.ready && (!needsCash || state.cashCollected) && !tripState.paused
-                      // DECISIONS 6.5: ảnh không bắt buộc, trừ lần gửi lại sau khi khách từ chối
-                      && (trip.review != EvidenceReview.rejected || state.uploadedCount > 0)
+                      && state.uploadedCount >= requiredPhotos
                   ? context.read<EvidenceCubit>().submit
                   : null,
             ),
@@ -50,15 +51,15 @@ class CargoInspectionScreen extends StatelessWidget {
             IncidentBanner(trip),
             if (job.handover)
               Notice(
-                'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng; nên chụp lại ảnh hàng '
-                '(không bắt buộc). Ghi rõ chênh lệch (nếu có) vào ghi chú.'
+                'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng'
+                '${requiredPhotos > 0 ? ' và chụp lại ảnh hàng để khách duyệt' : ''}. Ghi rõ chênh lệch (nếu có) vào ghi chú.'
                 '${job.cash && job.paid ? ' Nhận lại tiền mặt tài xế trước đã thu.' : ''}',
                 key: const Key('handover-inspection'),
                 icon: 'truck',
               ),
             if (trip.review == EvidenceReview.rejected)
               TripError(
-                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ít nhất 1 ảnh trước khi gửi.',
+                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại đủ $requiredPhotos ảnh trước khi gửi.',
               ),
             if (state.error != null) TripError(state.error!),
             if (tripState.error != null) TripError(tripState.error!),
@@ -84,11 +85,12 @@ class CargoInspectionScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${job.boxes} thùng hàng · ${job.weightKg} kg',
+                          '${job.boxes} kiện hàng · ${job.weightKg} kg',
                           style: appText(size: 15, weight: FontWeight.w700),
                         ),
                         Text(
-                          'Đồ gia dụng',
+                          job.cargoName,
+                          key: const Key('inspection-cargo-type'),
                           style: appText(size: 12, color: AppColors.secondary),
                         ),
                       ],
@@ -162,10 +164,15 @@ class CargoInspectionScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
+                                      // Số liệu khách khai khi đặt đơn, để tài xế đối chiếu với hàng thật.
                                       [
-                                        'Đồ gia dụng theo đơn hàng',
-                                        '${job.boxes} / ${job.boxes} thùng hàng',
-                                        'Tổng ${job.weightKg} kg · Phù hợp xe 1 tấn',
+                                        '${job.cargoName} theo đơn hàng',
+                                        '${job.boxes} / ${job.boxes} kiện hàng',
+                                        [
+                                          'Tổng ${job.weightKg} kg',
+                                          if (job.cargoSize != null) job.cargoSize!,
+                                          if (job.vehicle.isNotEmpty) 'Phù hợp ${job.vehicle}',
+                                        ].join(' · '),
                                         'Không móp méo, không hư hỏng',
                                       ][i],
                                       style: appText(
@@ -187,30 +194,38 @@ class CargoInspectionScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/2 (không bắt buộc)', size: 15),
-            Text(
-              'Có ảnh thì khách duyệt ảnh trước khi xe chạy; không có ảnh thì xe chạy ngay.',
-              style: appText(size: 12, color: AppColors.secondary),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: CargoPhotoTile(
-                    kind: CargoPhotoKind.overall,
-                    state: state,
+            if (requiredPhotos > 0) ...[
+              SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/$requiredPhotos (bắt buộc)', size: 15),
+              Text(
+                'Khách yêu cầu kiểm tra hàng: chụp đủ $requiredPhotos ảnh, khách duyệt ảnh thì xe mới chạy.',
+                key: const Key('pickup-photos-required'),
+                style: appText(size: 12, color: AppColors.secondary),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: CargoPhotoTile(
+                      kind: CargoPhotoKind.overall,
+                      state: state,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CargoPhotoTile(
-                    kind: CargoPhotoKind.secured,
-                    state: state,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: CargoPhotoTile(
+                      kind: CargoPhotoKind.secured,
+                      state: state,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+            ] else
+              const Notice(
+                'Khách không yêu cầu ảnh lấy hàng: kiểm tra xong bấm "Xác nhận đã lấy hàng" là bắt đầu giao.',
+                key: Key('pickup-photos-skipped'),
+                icon: 'info',
+              ),
             const SizedBox(height: 12),
             if (needsCash) ...[
               CheckboxListTile(

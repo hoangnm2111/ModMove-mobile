@@ -1,4 +1,5 @@
 import '../../../../core/config/platform_config.dart';
+import '../../../../core/format/formatters.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -244,8 +245,20 @@ class DeliveryJob {
     this.pickupNote,
     this.dropoffNote,
     this.handover = false,
+    this.cargoTypeName,
+    this.lengthCm = 0,
+    this.widthCm = 0,
+    this.heightCm = 0,
+    this.requirePickupPhotos = true,
   });
   final String id, pickup, dropoff, vehicle, customerName, customerPhone;
+
+  /// Loại hàng khách chọn (tên trong danh mục, null nếu BE không trả) và kích thước món lớn nhất khách khai (cm, 0 = không có).
+  final String? cargoTypeName;
+  final int lengthCm, widthCm, heightCm;
+
+  /// DECISIONS 6.5: khách chọn lúc đặt đơn. true = gửi 2–5 ảnh lấy hàng để khách duyệt; false = không cần ảnh, chuyến chạy ngay.
+  final bool requirePickupPhotos;
 
   /// DECISIONS 7.2: đơn được chuyển cho tài xế này sau khi hàng đã lên xe tài xế trước. [pickupPoint] khi đó là chỗ
   /// xe cũ (BE `handoverPoint`), còn [pickup] vẫn là địa chỉ lấy hàng gốc để đối chiếu.
@@ -265,6 +278,17 @@ class DeliveryJob {
   final bool paid, fragile;
   int get net => fare - commission;
   bool get cash => payment != PaymentMethod.payos;
+
+  /// Loại hàng khách chọn khi đặt đơn.
+  String get cargoName => cargoTypeName ?? 'Hàng hoá';
+
+  /// Kích thước món lớn nhất khách khai ("Dài 100 × Rộng 130 × Cao 100 cm"); null khi BE không trả.
+  String? get cargoSize => lengthCm > 0 && widthCm > 0 && heightCm > 0 ? dimensions(lengthCm, widthCm, heightCm) : null;
+
+  /// GB-11, DECISIONS 6.5: số ảnh lấy hàng phải gửi. Khách chọn duyệt ảnh: theo BE (2), tối đa 2 ô ảnh trên app;
+  /// khách chọn không duyệt: 0, chuyến chạy ngay sau khi lấy hàng.
+  int get requiredPickupPhotos =>
+      requirePickupPhotos ? AppRules.rules.minPickupPhotos.clamp(1, CargoPhotoKind.values.length) : 0;
   bool expiredAt(DateTime now) =>
       !now.isBefore(createdAt.add(JobOffer.matchingWindow));
 }

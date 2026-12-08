@@ -728,8 +728,10 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (!trip.editable) {
       throw const TripFailure('Không thể gửi ảnh ở trạng thái hiện tại.');
     }
-    if (trip.review == EvidenceReview.rejected && evidence.isEmpty) {
-      throw const TripFailure('Khách đã từ chối ảnh trước: chụp lại ít nhất 1 ảnh.'); // DECISIONS 6.5
+    // GB-11, DECISIONS 6.5: khách chọn duyệt ảnh thì lần nào cũng phải đủ ảnh (cả lần gửi lại sau khi bị từ chối).
+    final required = trip.job.requiredPickupPhotos;
+    if (evidence.length < required) {
+      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp đủ $required ảnh lấy hàng.');
     }
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     if (trip.job.payment == PaymentMethod.cashSender && !trip.job.paid) {
@@ -895,6 +897,13 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       minutes: _num(j['estimatedDurationMin']).round(),
       boxes: _num(cargo['cargoQuantity'] ?? cargo['quantity']).round(),
       weightKg: _num(cargo['cargoWeightKg'] ?? cargo['weightKg']).round(),
+      cargoTypeName: _nonEmpty(cargo['cargoTypeName']) ?? fallback?.cargoTypeName,
+      lengthCm: _num(cargo['cargoLengthCm'] ?? cargo['lengthCm'] ?? fallback?.lengthCm).round(),
+      widthCm: _num(cargo['cargoWidthCm'] ?? cargo['widthCm'] ?? fallback?.widthCm).round(),
+      heightCm: _num(cargo['cargoHeightCm'] ?? cargo['heightCm'] ?? fallback?.heightCm).round(),
+      requirePickupPhotos: j['requirePickupPhotos'] is bool
+          ? j['requirePickupPhotos'] as bool
+          : fallback?.requirePickupPhotos ?? true,
       fare: _money(j['totalFee']),
       commission: _money(j['commissionAmount']),
       payment: _payment(j),
@@ -963,6 +972,11 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       dropoffNote: _nonEmpty(j['dropoffNote']),
       boxes: _num(cargo['quantity']).round(),
       weightKg: _num(cargo['weightKg']).round(),
+      cargoTypeName: _nonEmpty(cargo['cargoTypeName']),
+      lengthCm: _num(cargo['lengthCm']).round(),
+      widthCm: _num(cargo['widthCm']).round(),
+      heightCm: _num(cargo['heightCm']).round(),
+      requirePickupPhotos: j['requirePickupPhotos'] != false, // BE cũ không trả: theo luật gốc GB-11
       fare: _money(j['totalFee']),
       commission: _money(j['commissionAmount']),
       payment: _payment(j),

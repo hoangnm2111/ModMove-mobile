@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/format/formatters.dart';
 import '../../../core/theme/app_theme.dart';
+import '../domain/entities/customer_models.dart';
+
+/// Thông tin mã giảm giá hiện dưới mã, cùng nội dung với web: "Đơn từ 100.000đ • Hạn 31/12/2026 • còn 3 lượt".
+String couponInfo(AvailableCoupon c) => [
+  'Đơn từ ${money(c.minimumOrderValue)}',
+  'Hạn ${date(c.expiresAt)}',
+  if (c.remainingUses != null) 'còn ${c.remainingUses} lượt',
+].join(' • ');
 
 /// Nhãn tiếng Việt + màu cho enum backend (dịch từ ModMove-web/src/api/labels.ts).
 class Tone {

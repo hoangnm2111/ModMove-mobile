@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../../core/config/platform_config.dart';
 import '../../domain/entities/trip_models.dart';
 import '../../domain/entities/driver_matching_policy.dart';
 import '../../domain/repositories/driver_trip_repository.dart';
@@ -14,6 +15,7 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     this.autoOffer = true,
     this.availabilityGateway,
     bool initialOnline = false,
+    this.requirePickupPhotos = true,
   }) : _clock = clock ?? DateTime.now {
     _seed();
     if (initialOnline && _access.eligible) {
@@ -22,6 +24,9 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     }
   }
   final Duration delay;
+
+  /// DECISIONS 6.5: lựa chọn duyệt ảnh lấy hàng của khách cho các đơn mẫu.
+  final bool requirePickupPhotos;
   final DateTime Function() _clock;
   final bool autoOffer;
   final Future<bool> Function(bool)? availabilityGateway;
@@ -107,6 +112,11 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         pickupPoint: const GeoPoint(10.7348, 106.7057),
         dropoffPoint: const GeoPoint(10.8015, 106.7105),
         createdAt: now,
+        cargoTypeName: 'Đồ nội thất',
+        lengthCm: 120,
+        widthCm: 60,
+        heightCm: 80,
+        requirePickupPhotos: requirePickupPhotos,
       ),
       DeliveryJob(
         id: 'MM271026015-$_generation',
@@ -119,6 +129,11 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         paid: false, // người gửi trả tiền mặt ở điểm lấy, chưa thu
         fare: 320000,
         commission: 32000,
+        cargoTypeName: 'Đồ điện tử',
+        lengthCm: 60,
+        widthCm: 40,
+        heightCm: 50,
+        requirePickupPhotos: requirePickupPhotos,
       ),
     ]);
   }
@@ -307,11 +322,15 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (trip.stage != TripStage.accepted) {
       throw const TripFailure('Trạng thái chuyến đã thay đổi.');
     }
-    if (!_gps || !(_fix?.freshAt(now) ?? false)) {
-      throw const TripFailure('Chưa có vị trí mới. Hãy bật GPS và thử lại.');
-    }
-    if (_fix!.point.distanceTo(trip.job.pickupPoint) > 500) {
-      throw const TripFailure('Bạn cần cách điểm lấy hàng không quá 500 m.');
+    // GB-52: cùng bán kính Admin chỉnh như bản thật; 0 = không kiểm tra.
+    final radius = AppRules.rules.arrivalRadiusMeters;
+    if (radius > 0) {
+      if (!_gps || !(_fix?.freshAt(now) ?? false)) {
+        throw const TripFailure('Chưa có vị trí mới. Hãy bật GPS và thử lại.');
+      }
+      if (_fix!.point.distanceTo(trip.job.pickupPoint) > radius) {
+        throw TripFailure('Bạn cần cách điểm lấy hàng không quá $radius m.');
+      }
     }
     _trip = trip.copyWith(stage: TripStage.arrived, arrivedAt: now);
     _publish();
@@ -362,9 +381,10 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (checklist.length != 4 || checklist.any((item) => !item)) {
       throw const TripFailure('Hoàn tất danh sách kiểm tra.');
     }
-    // DECISIONS 6.5: ảnh không bắt buộc, trừ khi khách vừa từ chối ảnh.
-    if (trip.review == EvidenceReview.rejected && evidence.isEmpty) {
-      throw const TripFailure('Khách đã từ chối ảnh trước: chụp lại ít nhất 1 ảnh.');
+    // GB-11, DECISIONS 6.5: khách chọn duyệt ảnh thì lần nào cũng phải đủ ảnh (cả lần gửi lại sau khi bị từ chối).
+    final required = trip.job.requiredPickupPhotos;
+    if (evidence.length < required) {
+      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp đủ $required ảnh lấy hàng.');
     }
     for (final photo in evidence) {
       if (_uploads[photo.reference] != (trip.job.id, photo.kind)) {
@@ -385,8 +405,9 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     }
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     _trip = trip.copyWith(
-      stage: evidence.isEmpty ? TripStage.inTransit : TripStage.pickedUp,
-      review: evidence.isEmpty ? EvidenceReview.approved : EvidenceReview.pending,
+      // Khách không chọn duyệt ảnh: BE cho chuyến chạy ngay
+      stage: trip.job.requirePickupPhotos ? TripStage.pickedUp : TripStage.inTransit,
+      review: trip.job.requirePickupPhotos ? EvidenceReview.pending : EvidenceReview.approved,
       attempts: trip.attempts + 1,
       submittedAt: now,
       evidence: evidence,

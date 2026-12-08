@@ -39,7 +39,7 @@ class PlatformRules {
     maxCargoPhotos: 5,
     maxPhotoSizeMb: 5,
     maxOrderNoteLength: 500,
-    minPickupPhotos: 0,
+    minPickupPhotos: 2, // GB-11: khi khách chọn duyệt ảnh lấy hàng (DECISIONS 6.5)
     maxPickupSubmissions: 5,
     maxEvidencePhotos: 5,
     matchingTimeoutMinutes: 1440,

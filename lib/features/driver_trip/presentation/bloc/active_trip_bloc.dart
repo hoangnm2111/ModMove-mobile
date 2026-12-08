@@ -27,19 +27,31 @@ class ActiveTripState {
   double get distance => session.trip == null || session.fix == null
       ? double.infinity
       : session.fix!.point.distanceTo(session.trip!.job.pickupPoint);
-  /// GB-52 (D-02): bán kính xác nhận đến điểm lấy hàng / hoàn tất giao hàng. Chỉ app kiểm tra, BE không kiểm tra lại.
+  /// GB-52 (D-02): bán kính xác nhận đến điểm lấy hàng / thu tiền / hoàn tất giao hàng, Admin chỉnh (`ARRIVAL_RADIUS_M`)
+  /// và app đọc lại định kỳ qua `public/config`. Chỉ app kiểm tra, BE không kiểm tra lại.
   static double get arrivalRadiusM => AppRules.rules.arrivalRadiusMeters.toDouble();
 
-  /// Thu tiền người nhận và hoàn tất giao hàng: không còn kiểm tra khoảng cách tới điểm giao hay GPS,
-  /// tài xế ở đâu cũng bấm được (chỉ cần đang có chuyến).
-  bool get atDropoff => session.trip != null;
-  /// Thu tiền người gửi: không còn kiểm tra khoảng cách tới điểm lấy hàng hay GPS.
-  bool get atPickup => session.trip != null;
-  /// "Đã đến điểm lấy hàng": không còn kiểm tra khoảng cách hay GPS, chỉ cần đúng bước và chuyến không tạm dừng.
+  /// Admin đặt bán kính 0: không kiểm tra khoảng cách lẫn GPS, tài xế ở đâu cũng bấm được.
+  static bool get radiusCheckOff => arrivalRadiusM <= 0;
+
+  /// GPS mới và cách [target] không quá [arrivalRadiusM]; luôn đúng khi [radiusCheckOff].
+  bool _near(GeoPoint Function(DeliveryJob job) target) {
+    final trip = session.trip;
+    if (trip == null) return false;
+    if (radiusCheckOff) return true;
+    return fresh && session.fix!.point.distanceTo(target(trip.job)) <= arrivalRadiusM;
+  }
+
+  /// Thu tiền người nhận và hoàn tất giao hàng: gần điểm giao.
+  bool get atDropoff => _near((job) => job.dropoffPoint);
+  /// Thu tiền người gửi: gần điểm lấy hàng (hoặc chỗ nhận bàn giao).
+  bool get atPickup => _near((job) => job.pickupPoint);
+  /// "Đã đến điểm lấy hàng": đúng bước, chuyến không tạm dừng và gần điểm lấy hàng.
   bool get canArrive =>
       session.trip?.stage == TripStage.accepted &&
       !paused &&
-      !busy;
+      !busy &&
+      atPickup;
 }
 
 sealed class ActiveTripEvent {}

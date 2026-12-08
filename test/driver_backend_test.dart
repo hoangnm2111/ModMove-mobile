@@ -301,8 +301,8 @@ class FakeBackend {
           },
         });
       case 'post /driver/trips/7/pickup':
-        // DECISIONS 6.5: không ảnh thì BE cho chạy luôn, không chờ khách duyệt.
-        final noPhotos = ((bodies[key] as Map)['photoUrls'] as List).isEmpty;
+        // DECISIONS 6.5: khách chọn không duyệt ảnh thì BE cho chạy luôn, không chờ khách duyệt.
+        final noPhotos = tripExtra['requirePickupPhotos'] == false;
         orderStatus = noPhotos ? 'InTransit' : 'PickedUp';
         proofStatus = noPhotos ? 'Verified' : 'Pending';
         pickupSubmissions++;
@@ -598,8 +598,9 @@ void main() {
     expect(repository.current.notice, contains('MM20261110007'));
   });
 
-  test('xác nhận lấy hàng không ảnh: gửi photoUrls rỗng, chuyến chạy luôn (DECISIONS 6.5)', () async {
+  test('khách chọn không duyệt ảnh: gửi photoUrls rỗng, chuyến chạy luôn (DECISIONS 6.5)', () async {
     final env = _setup();
+    env.backend.tripExtra = {'requirePickupPhotos': false};
     final repository = ApiDriverTripRepository(
       api: env.api,
       location: _FixedLocation(),
@@ -619,7 +620,58 @@ void main() {
     expect(repository.current.trip!.stage, TripStage.inTransit);
   });
 
-  test('khách đã từ chối ảnh thì không gửi lại 0 ảnh, không gọi BE (DECISIONS 6.5)', () async {
+  test('khách chọn duyệt ảnh: thiếu ảnh thì báo lỗi, không gọi BE (GB-11, DECISIONS 6.5)', () async {
+    final env = _setup();
+    final repository = ApiDriverTripRepository(
+      api: env.api,
+      location: _FixedLocation(),
+      access: const DriverAccess(approved: true, active: true),
+      pollInterval: const Duration(hours: 1),
+    );
+    addTearDown(repository.close);
+    repository.onSessionChanged(isDriver: true);
+    await repository.refresh();
+    await repository.openOffer('7');
+    await repository.acceptOffer('7');
+    await repository.arrive();
+    expect(repository.current.trip!.job.requiredPickupPhotos, 2);
+
+    for (final evidence in [const <UploadedEvidence>[], const [UploadedEvidence(CargoPhotoKind.overall, 'https://x/1.jpg')]]) {
+      await expectLater(
+        repository.submitInspection(evidence: evidence, checklist: const [true, true, true, true], note: '', cashCollected: true),
+        throwsA(isA<TripFailure>().having((e) => e.message, 'message', contains('chụp đủ 2 ảnh'))),
+      );
+    }
+    expect(env.backend.requests, isNot(contains('post /driver/trips/7/pickup')));
+  });
+
+  test('chi tiết chuyến có loại hàng, kích thước khách khai và lựa chọn ảnh của khách', () async {
+    final env = _setup();
+    env.backend.tripExtra = {
+      'requirePickupPhotos': false,
+      'cargo': {'quantity': 2, 'weightKg': 500.0, 'cargoTypeName': 'Đồ nội thất', 'lengthCm': 100, 'widthCm': 130, 'heightCm': 100},
+    };
+    final repository = ApiDriverTripRepository(
+      api: env.api,
+      location: _FixedLocation(),
+      access: const DriverAccess(approved: true, active: true),
+      pollInterval: const Duration(hours: 1),
+    );
+    addTearDown(repository.close);
+    repository.onSessionChanged(isDriver: true);
+    await repository.refresh();
+    await repository.openOffer('7');
+    await repository.acceptOffer('7');
+
+    final job = repository.current.trip!.job;
+    expect(job.cargoName, 'Đồ nội thất');
+    expect(job.cargoSize, 'Dài 100 × Rộng 130 × Cao 100 cm');
+    expect((job.boxes, job.weightKg), (2, 500));
+    expect(job.requirePickupPhotos, isFalse);
+    expect(job.requiredPickupPhotos, 0);
+  });
+
+  test('khách đã từ chối ảnh thì lần gửi lại cũng phải đủ ảnh, không gọi BE (DECISIONS 6.3, 6.5)', () async {
     final env = _setup();
     final repository = ApiDriverTripRepository(
       api: env.api,
@@ -634,7 +686,10 @@ void main() {
     await repository.acceptOffer('7');
     await repository.arrive();
     await repository.submitInspection(
-      evidence: const [UploadedEvidence(CargoPhotoKind.overall, 'https://x/1.jpg')],
+      evidence: const [
+        UploadedEvidence(CargoPhotoKind.overall, 'https://x/1.jpg'),
+        UploadedEvidence(CargoPhotoKind.secured, 'https://x/2.jpg'),
+      ],
       checklist: const [true, true, true, true],
       note: '',
       cashCollected: true,
@@ -644,7 +699,12 @@ void main() {
     final calls = env.backend.requests.where((r) => r == 'post /driver/trips/7/pickup').length;
 
     await expectLater(
-      repository.submitInspection(evidence: const [], checklist: const [true, true, true, true], note: '', cashCollected: true),
+      repository.submitInspection(
+        evidence: const [UploadedEvidence(CargoPhotoKind.overall, 'https://x/3.jpg')],
+        checklist: const [true, true, true, true],
+        note: '',
+        cashCollected: true,
+      ),
       throwsA(isA<TripFailure>()),
     );
     expect(env.backend.requests.where((r) => r == 'post /driver/trips/7/pickup').length, calls);

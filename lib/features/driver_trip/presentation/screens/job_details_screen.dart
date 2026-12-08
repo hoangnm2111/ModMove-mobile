@@ -107,13 +107,23 @@ class JobDetailsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${job.boxes} thùng hàng · ${job.weightKg} kg',
+                          '${job.boxes} kiện hàng · ${job.weightKg} kg',
                           style: appText(size: 16, weight: FontWeight.w700),
                         ),
                         const SizedBox(height: 6),
+                        // Loại hàng và kích thước món lớn nhất khách khai khi đặt đơn.
                         Text(
-                          'Thùng xe 3,1 × 1,6 × 1,6 m',
+                          [job.cargoName, if (job.cargoSize != null) 'Lớn nhất: ${job.cargoSize}'].join(' · '),
+                          key: const Key('job-cargo-size'),
                           style: appText(size: 13, color: AppColors.secondary),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          job.requirePickupPhotos
+                              ? 'Khách yêu cầu chụp ảnh hàng khi lấy để duyệt trước khi chạy.'
+                              : 'Khách không yêu cầu ảnh lấy hàng.',
+                          key: const Key('job-pickup-photos'),
+                          style: appText(size: 12, color: AppColors.muted),
                         ),
                         if (job.fragile) ...[
                           const SizedBox(height: 10),

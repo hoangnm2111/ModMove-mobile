@@ -21,8 +21,8 @@ class TestPhotos implements CargoPhotoRepository {
   }
 }
 
-Future<MockDriverTripRepository> atPickup({bool cash = false}) async {
-  final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false);
+Future<MockDriverTripRepository> atPickup({bool cash = false, bool requirePickupPhotos = true}) async {
+  final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false, requirePickupPhotos: requirePickupPhotos);
   await repo.setOnline(true);
   final id = (cash ? repo.current.jobs.last : repo.current.jobs.first).id;
   await repo.openOffer(id);
@@ -78,8 +78,24 @@ void main() {
       expect(repo.current.trip!.stage, TripStage.inTransit);
     },
   );
-  test('no photos plus a full checklist can submit and the trip starts at once (DECISIONS 6.5)', () async {
+  test('customer asked for pickup photos: no photos cannot be sent (GB-11, DECISIONS 6.5)', () async {
     final repo = await atPickup();
+    final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
+    addTearDown(() async {
+      await cubit.close();
+      await repo.close();
+    });
+    for (var i = 0; i < 4; i++) {
+      cubit.check(i, true);
+    }
+
+    expect(repo.current.trip!.job.requiredPickupPhotos, 2);
+    await cubit.submit();
+    expect(cubit.state.error, contains('chụp đủ 2 ảnh'));
+    expect(repo.current.trip!.stage, TripStage.arrived);
+  });
+  test('customer declined pickup photos: a full checklist submits and the trip starts at once (DECISIONS 6.5)', () async {
+    final repo = await atPickup(requirePickupPhotos: false);
     final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
     addTearDown(() async {
       await cubit.close();

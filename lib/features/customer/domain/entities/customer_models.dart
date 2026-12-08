@@ -246,10 +246,14 @@ class OrderDetail {
     this.senderPhone,
     this.pickupNote,
     this.dropoffNote,
+    this.requirePickupPhotos = true,
   });
 
   /// Người giao hàng ở điểm lấy và ghi chú hai điểm; null ở các đơn đặt trước khi có các thông tin này.
   final String? senderName, senderPhone, pickupNote, dropoffNote;
+
+  /// DECISIONS 6.5: khách chọn lúc đặt có duyệt ảnh lấy hàng không (BE cũ không trả = có).
+  final bool requirePickupPhotos;
 
   /// Sự cố do tài xế báo còn mở: chuyến tạm dừng, khách chưa duyệt được ảnh lấy hàng (null = không chặn).
   final int? pendingDriverIncidentId;
@@ -289,6 +293,7 @@ class OrderDetail {
     senderPhone: _blankToNull(j['senderPhone']),
     pickupNote: _blankToNull(j['pickupNote']),
     dropoffNote: _blankToNull(j['dropoffNote']),
+    requirePickupPhotos: j['requirePickupPhotos'] != false,
     distanceKm: _d(j['estimatedDistanceKm']),
     durationMin: _i(j['estimatedDurationMin']),
     hasLoadingService: j['hasLoadingService'] as bool? ?? false,

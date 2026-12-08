@@ -10,6 +10,13 @@ String money(num value) {
   return '${n < 0 ? '-' : ''}$bufđ';
 }
 
+/// Số khách nhập (khối lượng…): số nguyên thì không có ".0" (500.0 → "500"), số lẻ giữ nguyên (500.5 → "500.5").
+String plainNumber(num value) =>
+    value is double && value == value.truncateToDouble() ? value.toInt().toString() : value.toString();
+
+/// Kích thước khách khai khi đặt đơn, ghi rõ từng chiều để không nhầm thứ tự: "Dài 100 × Rộng 130 × Cao 100 cm".
+String dimensions(int lengthCm, int widthCm, int heightCm) => 'Dài $lengthCm × Rộng $widthCm × Cao $heightCm cm';
+
 /// Quãng đường trong ô Ước tính cước phí: làm tròn LÊN (không bao giờ thấp hơn thực tế), không hiện số lẻ.
 String kmCeil(num value) => '${value.ceil()} km';
 

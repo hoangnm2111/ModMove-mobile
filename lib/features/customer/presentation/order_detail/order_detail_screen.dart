@@ -594,7 +594,10 @@ class _NextActionState extends State<_NextAction> {
           AppColors.secondary,
           'navigation',
           'Tài xế đã đến điểm lấy',
-          'Tài xế đang kiểm hàng. Nếu tài xế chụp ảnh, bạn duyệt ảnh trước khi xe chạy. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
+          // DECISIONS 6.5: theo lựa chọn của khách lúc đặt đơn
+          o.requirePickupPhotos
+              ? 'Tài xế đang kiểm hàng và chụp ảnh lấy hàng để bạn duyệt; bạn đồng ý thì xe mới chạy. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.'
+              : 'Tài xế đang kiểm hàng. Bạn đã chọn không cần ảnh lấy hàng nên xe chạy ngay sau khi lấy hàng. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
           [incident],
         );
       case OrderStatus.pickedUp:
@@ -676,6 +679,9 @@ class _NextActionState extends State<_NextAction> {
               ? 'Đơn đang có khiếu nại mở. Đơn sẽ hoàn tất sau khi khiếu nại được đóng.'
               : widget.hasClosedComplaint
               ? 'Khiếu nại của bạn đã được xử lý xong. Đơn sẽ tự hoàn tất trong ít phút.'
+              // GB-23: hết 24 giờ thì job (15 phút/lần) tự hoàn tất; không hiện "(còn đã hết hạn)"
+              : left.inSeconds <= 0
+              ? 'Đã quá ${OrderRules.autoCompleteAfter.inHours} giờ kể từ khi giao nên hết hạn khiếu nại. Đơn sẽ tự hoàn tất trong ít phút; bạn cũng có thể xác nhận đã nhận hàng ngay.'
               : 'Hàng ổn: xác nhận đã nhận hàng. Có vấn đề: khiếu nại (còn ${timeLeft(left)}). Xác nhận rồi sẽ không khiếu nại được; quá ${OrderRules.autoCompleteAfter.inHours} giờ đơn tự hoàn tất.',
           [
             if (!held)
@@ -1037,12 +1043,10 @@ class _RouteCargoCard extends StatelessWidget {
         KvRow('Loại hàng', o.cargo.cargoTypeName ?? o.cargo.cargoType),
         KvRow(
           'Số lượng / KL',
-          '${o.cargo.quantity} kiện • ${o.cargo.weightKg} kg',
+          '${o.cargo.quantity} kiện • ${plainNumber(o.cargo.weightKg)} kg',
         ),
-        KvRow(
-          'Kích thước lớn nhất',
-          '${o.cargo.lengthCm}×${o.cargo.widthCm}×${o.cargo.heightCm} cm',
-        ),
+        KvRow('Kích thước lớn nhất', dimensions(o.cargo.lengthCm, o.cargo.widthCm, o.cargo.heightCm)),
+        KvRow('Ảnh lấy hàng', o.requirePickupPhotos ? 'Tài xế chụp, bạn duyệt trước khi xe chạy' : 'Không cần tài xế chụp'),
         if (o.cargo.specialNotes != null)
           KvRow('Ghi chú', o.cargo.specialNotes!),
         const SizedBox(height: 6),

@@ -279,6 +279,19 @@ void main() {
       expect((body['cargo'] as Map)['specialNotes'], 'Tủ lạnh • Dễ vỡ');
       expect(body['expectedTotalFee'], 154000);
       expect(body['payerRole'], 'Sender');
+      expect(body['requirePickupPhotos'], isTrue); // mặc định Có (DECISIONS 6.5)
+    });
+
+    test('khách chọn không cần tài xế chụp ảnh hàng: gửi requirePickupPhotos false (DECISIONS 6.5)', () async {
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.loadLookups();
+      cubit.update((_) => ready.copyWith(requirePickupPhotos: false));
+      await settle();
+
+      await cubit.submit();
+
+      expect(created.single['requirePickupPhotos'], isFalse);
     });
 
     test('giá đổi ngay trước khi gửi: không tạo đơn, hiện giá mới để khách xem lại', () async {
@@ -314,6 +327,7 @@ void main() {
       expect(again.state.draft.senderName, 'Chị Hoa');
       expect(again.state.draft.pickupNote, 'Cửa hầm B1');
       expect(again.state.draft.couponCode, '');
+      expect(again.state.draft.requirePickupPhotos, isTrue);
       expect(again.state.draft.noProhibitedCargo, isFalse);
       expect(again.state.draft.agreedWarranty, isFalse);
 

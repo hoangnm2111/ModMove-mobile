@@ -75,17 +75,27 @@ Future<void> _open(WidgetTester tester, Widget app) async {
   await tester.pumpAndSettle();
 }
 
-TextFormField _field(WidgetTester tester, String label) =>
-    tester.widget<TextFormField>(find.widgetWithText(TextFormField, label));
+/// Nhãn ô nhập; ô bắt buộc có thêm " *" (nhãn dạng rich text).
+Finder _label(String label) => find.byWidgetPredicate(
+  (w) => w is RichText && RegExp('^${RegExp.escape(label)}' r'( \*)?$').hasMatch(w.text.toPlainText()),
+);
+
+Finder _input(String label) => find.ancestor(of: _label(label), matching: find.byType(TextFormField));
+
+TextFormField _field(WidgetTester tester, String label) => tester.widget<TextFormField>(_input(label));
 
 void main() {
+  _weightTests();
   testWidgets('màn lộ trình có người gửi, ghi chú điểm lấy và ghi chú điểm giao như web', (tester) async {
     await _open(tester, _app(store: MemoryBookingDraftStore()));
 
-    expect(find.text('Tên người gửi'), findsOneWidget);
-    expect(find.text('Số điện thoại người gửi'), findsOneWidget);
-    expect(find.text('Tên người nhận'), findsOneWidget);
-    expect(find.text('Số điện thoại người nhận'), findsOneWidget);
+    // Ô bắt buộc có dấu * như web; ghi chú không bắt buộc
+    expect(find.text('Tên người gửi *', findRichText: true), findsOneWidget);
+    expect(find.text('Số điện thoại người gửi *', findRichText: true), findsOneWidget);
+    expect(find.text('Tên người nhận *', findRichText: true), findsOneWidget);
+    expect(find.text('Số điện thoại người nhận *', findRichText: true), findsOneWidget);
+    expect(find.text('Địa chỉ lấy hàng *', findRichText: true), findsOneWidget);
+    expect(find.text('Địa chỉ giao hàng *', findRichText: true), findsOneWidget);
     expect(find.text('Ghi chú'), findsNWidgets(2)); // điểm lấy và điểm giao
     expect(find.text('Bạn có đơn nháp chưa gửi.'), findsNothing);
   });
@@ -153,24 +163,24 @@ void main() {
     expect(find.text('Nhập tên người gửi.'), findsOneWidget);
 
     await tester.pumpAndSettle(const Duration(seconds: 6));
-    await tester.enterText(find.widgetWithText(TextFormField, 'Tên người gửi'), 'Chị Hoa');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại người gửi'), '0212345678');
+    await tester.enterText(_input('Tên người gửi'), 'Chị Hoa');
+    await tester.enterText(_input('Số điện thoại người gửi'), '0212345678');
     await tester.tap(find.text('Tiếp tục'));
     await tester.pump(const Duration(milliseconds: 600)); // thông báo cũ đóng
     await tester.pump(const Duration(milliseconds: 600)); // thông báo mới hiện
     expect(find.text('Nhập số điện thoại người gửi hợp lệ.'), findsOneWidget);
-    expect(find.text('Loại hàng'), findsNothing); // chưa sang bước hàng hoá
+    expect(find.text('Loại hàng *'), findsNothing); // chưa sang bước hàng hoá
   });
 
   testWidgets('ô số điện thoại nhận số gõ kiểu +84 có khoảng trắng, không bị cắt cụt', (tester) async {
     await _open(tester, _app(store: MemoryBookingDraftStore()));
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Số điện thoại người nhận'), '+84 912 345 678');
+    await tester.enterText(_input('Số điện thoại người nhận'), '+84 912 345 678');
     await tester.pump();
 
     final field = tester.widget<TextField>(
       find.descendant(
-        of: find.widgetWithText(TextFormField, 'Số điện thoại người nhận'),
+        of: _input('Số điện thoại người nhận'),
         matching: find.byType(TextField),
       ),
     );
@@ -197,7 +207,29 @@ void main() {
 
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
-    expect(find.text('Loại hàng'), findsOneWidget);
-    expect(find.text('Mô tả hàng hoá'), findsOneWidget);
+    expect(find.text('Loại hàng *'), findsOneWidget);
+    expect(find.text('Mô tả hàng hoá *', findRichText: true), findsOneWidget);
   });
+}
+
+void _weightTests() {
+  for (final (weight, shown) in [(500.0, '500'), (500.5, '500.5')]) {
+    testWidgets('khối lượng $weight hiện "$shown" khi quay lại bước hàng hoá; ô bắt buộc có dấu *', (tester) async {
+      final store = MemoryBookingDraftStore();
+      await store.save(
+        _saved.copyWith(cargoType: 'GOODS', description: 'Tủ', weightKg: weight, lengthCm: 100, widthCm: 130, heightCm: 100).toJson(),
+        1,
+      );
+      await _open(tester, _app(store: store));
+      await tester.tap(find.text('Tiếp tục').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loại hàng *'), findsOneWidget);
+      expect(find.text('Kích thước lớn nhất (cm) *', findRichText: true), findsOneWidget);
+      expect(_field(tester, 'Tổng khối lượng (kg)').initialValue, shown);
+      expect(_field(tester, 'Dài').initialValue, '100');
+      expect(_field(tester, 'Rộng').initialValue, '130');
+      expect(_field(tester, 'Cao').initialValue, '100');
+    });
+  }
 }

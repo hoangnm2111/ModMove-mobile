@@ -10,6 +10,7 @@ import '../bloc/active_trip_bloc.dart';
 import '../widgets/trip_components.dart';
 import '../widgets/trip_contact_actions.dart';
 import 'driver_simulation_sheet.dart';
+import '../../../../core/config/platform_config.dart';
 
 /// Đơn cũ bị kẹt (người gửi trả tiền mặt nhưng chưa thu mà đã sang InTransit): không thu được nữa nên app khoá
 /// "Hoàn tất giao hàng" để Điều phối viên xử lý. Đơn 0 đ không có gì để thu: BE cho lấy hàng không cần thu
@@ -90,6 +91,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
       if (needCash) 'xác nhận thu tiền',
       if (senderUnpaid) 'Điều phối viên xử lý tiền người gửi chưa thu',
       if (_proof == null) 'chụp ảnh giao hàng',
+      if (!state.atDropoff) 'đến gần điểm giao hàng',
     ];
     return BlocListener<ActiveTripBloc, ActiveTripState>(
       listenWhen: (previous, next) => next.delivered && !previous.delivered,
@@ -262,6 +264,17 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
                 Notice(state.receipt!, icon: 'check'),
               ],
               const SizedBox(height: 10),
+              // GB-52: bán kính 0 (Admin tắt) thì không cần GPS mới, không hiện giới hạn khoảng cách.
+              if (!ActiveTripState.radiusCheckOff && !state.fresh)
+                const TripError(
+                  'Chưa có vị trí GPS mới. Bật lại GPS để hoàn tất giao hàng.',
+                ),
+              if (!ActiveTripState.radiusCheckOff)
+                Notice(
+                  'Chỉ thu tiền và hoàn tất khi cách điểm giao không quá ${AppRules.rules.arrivalRadiusMeters} m.',
+                  icon: 'warning',
+                  peach: true,
+                ),
               const SizedBox(height: 12),
               PrimaryButton(
                 'Hoàn tất giao hàng',

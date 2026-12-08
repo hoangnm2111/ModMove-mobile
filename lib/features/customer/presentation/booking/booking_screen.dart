@@ -356,11 +356,13 @@ class _RouteStep extends StatelessWidget {
             children: [
               _AddressField(
                 label: 'Địa chỉ lấy hàng',
+                required: true,
                 value: d.pickupAddress,
                 onChanged: (v) => cubit.update((x) => x.copyWith(pickupAddress: v)),
               ),
               _Text(
                 label: 'Tên người gửi',
+                required: true,
                 value: d.senderName,
                 refresh: context.select((BookingCubit c) => c.state.senderFill),
                 maxLength: OrderRules.maxContactName,
@@ -368,6 +370,7 @@ class _RouteStep extends StatelessWidget {
               ),
               _Text(
                 label: 'Số điện thoại người gửi',
+                required: true,
                 value: d.senderPhone,
                 refresh: context.select((BookingCubit c) => c.state.senderFill),
                 phone: true,
@@ -389,17 +392,20 @@ class _RouteStep extends StatelessWidget {
             children: [
               _AddressField(
                 label: 'Địa chỉ giao hàng',
+                required: true,
                 value: d.dropoffAddress,
                 onChanged: (v) => cubit.update((x) => x.copyWith(dropoffAddress: v)),
               ),
               _Text(
                 label: 'Tên người nhận',
+                required: true,
                 value: d.receiverName,
                 maxLength: OrderRules.maxContactName,
                 onChanged: (v) => cubit.update((x) => x.copyWith(receiverName: v)),
               ),
               _Text(
                 label: 'Số điện thoại người nhận',
+                required: true,
                 value: d.receiverPhone,
                 phone: true,
                 onChanged: (v) => cubit.update((x) => x.copyWith(receiverPhone: v)),
@@ -421,8 +427,9 @@ class _RouteStep extends StatelessWidget {
 
 /// Ô địa chỉ có gợi ý (Photon) nhưng vẫn cho gõ tự do.
 class _AddressField extends StatelessWidget {
-  const _AddressField({required this.label, required this.value, required this.onChanged});
+  const _AddressField({required this.label, required this.value, required this.onChanged, this.required = false});
   final String label, value;
+  final bool required;
   final ValueChanged<String> onChanged;
   static final _search = AddressSearch();
 
@@ -447,11 +454,21 @@ class _AddressField extends StatelessWidget {
         controller: controller,
         focusNode: focus,
         onChanged: onChanged,
-        decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.place_outlined)),
+        decoration: InputDecoration(label: requiredLabel(label, required), prefixIcon: const Icon(Icons.place_outlined)),
       ),
     ),
   );
 }
+
+/// Nhãn ô nhập; ô bắt buộc có thêm dấu * đỏ (giống web).
+Widget requiredLabel(String label, bool required) => required
+    ? Text.rich(
+        TextSpan(
+          text: label,
+          children: const [TextSpan(text: ' *', style: TextStyle(color: AppColors.red))],
+        ),
+      )
+    : Text(label);
 
 class _Text extends StatelessWidget {
   const _Text({
@@ -463,10 +480,14 @@ class _Text extends StatelessWidget {
     this.multiline = false,
     this.maxLength,
     this.refresh = 0,
+    this.required = false,
   });
   final String label, value;
   final ValueChanged<String> onChanged;
   final bool phone, number, multiline;
+
+  /// Ô bắt buộc: nhãn có dấu * đỏ như web.
+  final bool required;
   final int? maxLength;
 
   /// Đổi khi giá trị được điền từ bên ngoài (người gửi lấy từ tài khoản), để ô hiện giá trị mới.
@@ -495,7 +516,7 @@ class _Text extends StatelessWidget {
           : phone
           ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ .]'))]
           : null,
-      decoration: InputDecoration(labelText: label, counterText: ''),
+      decoration: InputDecoration(label: requiredLabel(label, required), counterText: ''),
     ),
   );
 }
@@ -513,7 +534,7 @@ class _CargoStep extends StatelessWidget {
     return Column(
       children: [
         SectionCard(
-          title: 'Loại hàng',
+          title: 'Loại hàng *',
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -533,6 +554,7 @@ class _CargoStep extends StatelessWidget {
             children: [
               _Text(
                 label: 'Mô tả hàng hoá',
+                required: true,
                 value: d.description,
                 maxLength: OrderRules.maxSpecialNotes,
                 multiline: true,
@@ -543,6 +565,7 @@ class _CargoStep extends StatelessWidget {
                   Expanded(
                     child: _Text(
                       label: 'Số kiện',
+                      required: true,
                       value: '${d.quantity}',
                       number: true,
                       onChanged: (v) => cubit.update((x) => x.copyWith(quantity: toInt(v))),
@@ -551,15 +574,26 @@ class _CargoStep extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _Text(
-                      label: 'Tổng khối lượng',
-                      value: d.weightKg == 0 ? '' : '${d.weightKg}',
+                      label: 'Tổng khối lượng (kg)',
+                      required: true,
+                      // 500 hiện là "500", chỉ hiện số lẻ khi khách nhập số lẻ (500.5)
+                      value: d.weightKg == 0 ? '' : plainNumber(d.weightKg),
                       number: true,
                       onChanged: (v) => cubit.update((x) => x.copyWith(weightKg: double.tryParse(v) ?? 0)),
                     ),
                   ),
                 ],
               ),
-              Text('Kích thước lớn nhất (cm)', style: appText(size: 12, color: AppColors.secondary)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Kích thước lớn nhất (cm)',
+                    children: const [TextSpan(text: ' *', style: TextStyle(color: AppColors.red))],
+                  ),
+                  style: appText(size: 12, color: AppColors.secondary),
+                ),
+              ),
               // Chỉ là hướng dẫn: ba số tạo thành hộp bao mọi món, nên kiểm tra xe chở được (GB-10) vẫn đúng.
               Text(
                 'Dài: chiều dài của món dài nhất · Rộng: chiều rộng của món rộng nhất · Cao: chiều cao của món cao nhất.',
@@ -571,6 +605,7 @@ class _CargoStep extends StatelessWidget {
                   Expanded(
                     child: _Text(
                       label: 'Dài',
+                      required: true,
                       value: d.lengthCm == 0 ? '' : '${d.lengthCm}',
                       number: true,
                       onChanged: (v) => cubit.update((x) => x.copyWith(lengthCm: toInt(v))),
@@ -580,6 +615,7 @@ class _CargoStep extends StatelessWidget {
                   Expanded(
                     child: _Text(
                       label: 'Rộng',
+                      required: true,
                       value: d.widthCm == 0 ? '' : '${d.widthCm}',
                       number: true,
                       onChanged: (v) => cubit.update((x) => x.copyWith(widthCm: toInt(v))),
@@ -589,6 +625,7 @@ class _CargoStep extends StatelessWidget {
                   Expanded(
                     child: _Text(
                       label: 'Cao',
+                      required: true,
                       value: d.heightCm == 0 ? '' : '${d.heightCm}',
                       number: true,
                       onChanged: (v) => cubit.update((x) => x.copyWith(heightCm: toInt(v))),
@@ -758,8 +795,16 @@ class _PaymentStep extends StatelessWidget {
                   children: [
                     for (final c in s.coupons)
                       ChoiceChip(
-                        label: Text('${c.code} -${money(c.discountValue)}'),
-                        tooltip: 'Đơn từ ${money(c.minimumOrderValue)} • Hạn dùng ${date(c.expiresAt)}',
+                        key: Key('coupon-${c.code}'),
+                        // Cùng nội dung với thẻ mã trên web: số tiền giảm, đơn tối thiểu, hạn và số lượt còn.
+                        label: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${c.code} -${money(c.discountValue)}', style: appText(size: 13, weight: FontWeight.w700)),
+                            Text(couponInfo(c), style: appText(size: 11, color: AppColors.secondary)),
+                          ],
+                        ),
                         selected: d.couponCode == c.code,
                         onSelected: (sel) => cubit.update((x) => x.copyWith(couponCode: sel ? c.code : '')),
                       ),
@@ -801,6 +846,7 @@ class _PaymentStep extends StatelessWidget {
             ),
           ),
         ),
+        const PickupPhotoChoice(),
         const _RouteMapCard(),
         SectionCard(
           title: 'Chi phí',
@@ -839,6 +885,43 @@ class _PaymentStep extends StatelessWidget {
           child: TextButton(onPressed: () => _showPolicies(context), child: const Text('Xem chính sách')),
         ),
       ],
+    );
+  }
+}
+
+/// DECISIONS 6.5: khách chọn có cần tài xế chụp ảnh hàng ở điểm lấy để duyệt trước khi xe chạy (mặc định Có).
+class PickupPhotoChoice extends StatelessWidget {
+  const PickupPhotoChoice({super.key});
+  static const question = 'Bạn có muốn Tài xế chụp ảnh gửi hàng để xác nhận trước khi di chuyển không?';
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<BookingCubit>();
+    final value = context.select((BookingCubit c) => c.state.draft.requirePickupPhotos);
+    return SectionCard(
+      title: question,
+      child: RadioGroup<bool>(
+        groupValue: value,
+        onChanged: (v) => cubit.update((x) => x.copyWith(requirePickupPhotos: v ?? true)),
+        child: const Column(
+          children: [
+            RadioListTile<bool>(
+              key: Key('pickup-photos-yes'),
+              contentPadding: EdgeInsets.zero,
+              value: true,
+              title: Text('Có'),
+              subtitle: Text('Tài xế chụp ảnh hàng đã xếp lên xe; bạn duyệt ảnh thì xe mới chạy.'),
+            ),
+            RadioListTile<bool>(
+              key: Key('pickup-photos-no'),
+              contentPadding: EdgeInsets.zero,
+              value: false,
+              title: Text('Không'),
+              subtitle: Text('Bỏ qua bước chụp ảnh; xe chạy ngay sau khi lấy hàng.'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
