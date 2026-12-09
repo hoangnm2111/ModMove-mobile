@@ -1,6 +1,8 @@
 /// Model khớp DTO api/driver/{Wallet,Trips,Ratings} (ModMove-backend/docs/api/README.md).
 library;
 
+import '../../core/format/formatters.dart';
+
 num _n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
 int _i(Object? v) => _n(v).round();
 String _s(Object? v) => v == null ? '' : '$v';
@@ -86,6 +88,18 @@ class DriverWallet {
   );
 }
 
+/// UC-DRV-22 bước 4, DECISIONS 5.1: câu nhắc trong hộp nhập số tiền rút.
+/// Không có chuyến: trừ thu nhập trước, phần còn lại trừ vào cọc. Đang có chuyến: chỉ rút từ thu nhập.
+String withdrawSplitNote(DriverWallet w) => w.hasActiveOrder
+    ? 'Bạn đang có chuyến nên chỉ rút từ thu nhập. Tiền cọc được giữ nguyên.'
+    : 'Rút từ thu nhập trước (hiện có ${money(w.earnings)}), phần còn lại trừ vào tiền cọc. Tiền cọc dưới ${money(w.requiredDeposit)} thì bạn không nhận được đơn mới.';
+
+/// Cảnh báo sau khi rút khi BE báo tiền cọc còn lại thấp hơn mức tối thiểu (`depositBelowRequired`); ngược lại null.
+String? withdrawDoneWarning(Map<String, dynamic> result, int requiredDeposit) =>
+    result['depositBelowRequired'] == true
+        ? 'Tiền cọc còn ${money(_i(result['depositBalanceAfter']))}, thấp hơn mức tối thiểu ${money(requiredDeposit)}: bạn chưa nhận được đơn mới cho tới khi nạp thêm.'
+        : null;
+
 class WalletTx {
   const WalletTx(
     this.type,
@@ -161,15 +175,54 @@ class EarningsSummary {
     this.completedTrips,
     this.gross,
     this.commission,
-    this.net,
-  );
+    this.net, [
+    this.orders = const [],
+  ]);
   final int completedTrips, gross, commission, net;
+
+  /// UC-DRV-23 bước 4–5: từng chuyến hoàn thành trong kỳ (BE `orders`, phân trang).
+  final List<EarningItem> orders;
 
   factory EarningsSummary.fromJson(Map<String, dynamic> j) => EarningsSummary(
     _i(j['completedTrips']),
     _i(j['grossFares']),
     _i(j['totalCommission']),
     _i(j['netEarnings']),
+    [
+      for (final e in ((j['orders'] as Map?)?['items'] as List? ?? const []))
+        EarningItem.fromJson((e as Map).cast<String, dynamic>()),
+    ],
+  );
+}
+
+/// Một chuyến trong doanh thu kỳ (BE `DriverOrderEarningItem`).
+class EarningItem {
+  const EarningItem({
+    required this.code,
+    required this.completedAt,
+    required this.paymentMethod,
+    required this.distanceFee,
+    required this.serviceFee,
+    required this.discount,
+    required this.totalFee,
+    required this.commission,
+    required this.earning,
+  });
+  final String code;
+  final DateTime? completedAt;
+  final String paymentMethod;
+  final int distanceFee, serviceFee, discount, totalFee, commission, earning;
+
+  factory EarningItem.fromJson(Map<String, dynamic> j) => EarningItem(
+    code: _s(j['orderCode']),
+    completedAt: _d(j['completedAt']),
+    paymentMethod: _s(j['paymentMethod']),
+    distanceFee: _i(j['distanceFee']),
+    serviceFee: _i(j['serviceFee']),
+    discount: _i(j['discountAmount']),
+    totalFee: _i(j['totalFee']),
+    commission: _i(j['commissionAmount']),
+    earning: _i(j['driverEarning']),
   );
 }
 

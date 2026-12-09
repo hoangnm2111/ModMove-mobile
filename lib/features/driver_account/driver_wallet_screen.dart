@@ -146,6 +146,7 @@ class _OverviewState extends State<_Overview> with WidgetsBindingObserver {
     final amount = await _askAmount(
       'Rút tiền từ ví',
       'Tối đa ${vnd(wallet.maxWithdrawable)}',
+      note: withdrawSplitNote(wallet),
     );
     if (amount == null || !mounted) return;
     if (amount <= 0) {
@@ -155,9 +156,17 @@ class _OverviewState extends State<_Overview> with WidgetsBindingObserver {
       return _snack(context, _withdrawLimitText(wallet, asked: amount), error: true);
     }
     try {
-      await api.withdraw(amount);
+      final result = await api.withdraw(amount);
       if (!mounted) return;
-      _snack(context, 'Đã gửi yêu cầu rút ${vnd(amount)}. Chờ Quản trị viên xử lý.');
+      final warning = withdrawDoneWarning(result, wallet.requiredDeposit);
+      _snack(
+        context,
+        [
+          'Đã gửi yêu cầu rút ${vnd(amount)}. Chờ Quản trị viên xử lý.',
+          ?warning,
+        ].join(' '),
+        error: warning != null,
+      );
       setState(() => _epoch++);
     } catch (e) {
       if (mounted) _snack(context, errorText(e), error: true);
@@ -308,7 +317,8 @@ class _OverviewState extends State<_Overview> with WidgetsBindingObserver {
           FutureBuilder<EarningsSummary>(
             key: ValueKey('earn-$_period-$_epoch'),
             future: api
-                .earnings(_period, pageSize: 1)
+                // shortcut: chỉ hiện 50 chuyến đầu của kỳ, thêm "Xem thêm" khi tài xế có hơn 50 chuyến/tháng
+                .earnings(_period, pageSize: 50)
                 .then(EarningsSummary.fromJson),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
@@ -321,16 +331,54 @@ class _OverviewState extends State<_Overview> with WidgetsBindingObserver {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              return AppCard(
-                child: Column(
-                  children: [
-                    _row('Số chuyến hoàn thành', '${e.completedTrips}'),
-                    _row('Tổng cước', vnd(e.gross)),
-                    _row('Hoa hồng nền tảng', '-${vnd(e.commission)}'),
-                    const Divider(),
-                    _row('Thực nhận', vnd(e.net), bold: true),
-                  ],
-                ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppCard(
+                    child: Column(
+                      children: [
+                        _row('Số chuyến hoàn thành', '${e.completedTrips}'),
+                        _row('Tổng cước', vnd(e.gross)),
+                        _row('Hoa hồng nền tảng', '-${vnd(e.commission)}'),
+                        const Divider(),
+                        _row('Thực nhận', vnd(e.net), bold: true),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (e.orders.isEmpty)
+                    Text(
+                      'Chưa có chuyến hoàn thành trong kỳ này.',
+                      style: appText(size: 13, color: AppColors.secondary),
+                    )
+                  else
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          for (final o in e.orders)
+                            ExpansionTile(
+                              key: Key('earning-${o.code}'),
+                              title: Text('#${o.code}', style: appText(size: 14, weight: FontWeight.w700)),
+                              subtitle: o.completedAt == null
+                                  ? null
+                                  : Text(dateTime(o.completedAt!), style: appText(size: 12, color: AppColors.secondary)),
+                              trailing: Text(vnd(o.earning), style: appText(size: 14, weight: FontWeight.w700)),
+                              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              children: [
+                                _row('Cước quãng đường', vnd(o.distanceFee)),
+                                _row('Phí bốc xếp', vnd(o.serviceFee)),
+                                _row('Giảm giá', '-${vnd(o.discount)}'),
+                                _row('Tổng cước', vnd(o.totalFee)),
+                                _row('Hoa hồng', '-${vnd(o.commission)}'),
+                                const Divider(),
+                                _row('Thực nhận', vnd(o.earning), bold: true),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
               );
             },
           ),

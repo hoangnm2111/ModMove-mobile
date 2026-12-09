@@ -47,6 +47,34 @@ class FakeBackend {
   Map<String, Object?> tripExtra = {};
   Map<String, Object?> matchingExtra = {}; // ghi đè lên chi tiết đơn gần bạn (vd canAccept/ineligibleReason)
 
+  /// Kết quả POST /driver/wallet/withdrawals (WithdrawalCreatedResponse).
+  Map<String, Object?> withdrawResult = {
+    'transactionId': 1,
+    'amount': 1000,
+    'depositBelowRequired': false,
+    'depositBalanceAfter': 500000,
+    'transactionStatus': 'Pending',
+  };
+
+  /// Danh sách chuyến của kỳ trong GET /driver/wallet/earnings (DriverOrderEarningItem).
+  List<Map<String, Object?>> earningItems = [
+    {
+      'orderId': 10,
+      'orderCode': 'MMDEMO010',
+      'pickupAddress': '12 Nguyễn Huệ',
+      'dropoffAddress': '45 Lê Văn Việt',
+      'paymentMethod': 'PayOS',
+      'distanceFee': 180000,
+      'serviceFee': 50000,
+      'discountAmount': 20000,
+      'totalFee': 210000,
+      'commissionRate': 0.1,
+      'commissionAmount': 21000,
+      'driverEarning': 189000,
+      'completedAt': '2026-11-04T15:05:39+00:00',
+    },
+  ];
+
   static const _trip = {
     'id': 7,
     'orderCode': 'MM20261110007',
@@ -154,7 +182,15 @@ class FakeBackend {
       case 'post /driver/location':
         return http.Response('', 204);
       case 'get /driver/wallet/earnings':
-        return json({'completedTrips': 2, 'netEarnings': 351000});
+        return json({
+          'completedTrips': 2,
+          'grossFares': 390000,
+          'totalCommission': 39000,
+          'netEarnings': 351000,
+          'orders': {'items': earningItems, 'pageNumber': 1, 'hasNextPage': false},
+        });
+      case 'post /driver/wallet/withdrawals':
+        return json(withdrawResult, 201);
       case 'get /driver/matching/orders':
         return json(
           orderStatus != 'Pending'
