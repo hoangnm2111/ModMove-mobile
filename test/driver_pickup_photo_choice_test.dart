@@ -47,7 +47,7 @@ void main() {
     final repo = await _toInspection(tester, requirePickupPhotos: true);
     addTearDown(repo.close);
 
-    expect(find.text('Ảnh bằng chứng 0/2 (bắt buộc)'), findsOneWidget);
+    expect(find.text('Ảnh bằng chứng 0/5 (ít nhất 2)'), findsOneWidget);
     expect(find.byKey(const Key('pickup-photos-required')), findsOneWidget);
     expect(find.byKey(const Key('pickup-photos-skipped')), findsNothing);
     expect(tester.widget<PrimaryButton>(find.byKey(const Key('submit-inspection'))).onPressed, isNull);
@@ -65,7 +65,7 @@ void main() {
     addTearDown(repo.close);
 
     expect(find.byKey(const Key('pickup-photos-skipped')), findsOneWidget);
-    expect(find.byKey(const Key('photo-overall')), findsNothing);
+    expect(find.byKey(const Key('photo-0')), findsNothing);
     expect(find.textContaining('Ảnh bằng chứng'), findsNothing);
 
     await clickTrip(tester, find.byKey(const Key('submit-inspection')));

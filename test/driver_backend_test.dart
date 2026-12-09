@@ -639,7 +639,7 @@ void main() {
     for (final evidence in [const <UploadedEvidence>[], const [UploadedEvidence(CargoPhotoKind.overall, 'https://x/1.jpg')]]) {
       await expectLater(
         repository.submitInspection(evidence: evidence, checklist: const [true, true, true, true], note: '', cashCollected: true),
-        throwsA(isA<TripFailure>().having((e) => e.message, 'message', contains('chụp đủ 2 ảnh'))),
+        throwsA(isA<TripFailure>().having((e) => e.message, 'message', contains('chụp ít nhất 2 ảnh'))),
       );
     }
     expect(env.backend.requests, isNot(contains('post /driver/trips/7/pickup')));

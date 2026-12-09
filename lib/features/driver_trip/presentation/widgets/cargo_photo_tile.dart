@@ -6,8 +6,8 @@ import '../../domain/entities/trip_models.dart';
 import '../bloc/evidence_cubit.dart';
 
 class CargoPhotoTile extends StatelessWidget {
-  const CargoPhotoTile({super.key, required this.kind, required this.state});
-  final CargoPhotoKind kind;
+  const CargoPhotoTile({super.key, required this.slot, required this.state});
+  final int slot;
   final EvidenceState state;
   Future<void> _pick(BuildContext context) async {
     final source = await showModalBottomSheet<CargoPhotoSource>(
@@ -37,16 +37,18 @@ class CargoPhotoTile extends StatelessWidget {
       ),
     );
     if (source != null && context.mounted) {
-      await context.read<EvidenceCubit>().pick(kind, source);
+      await context.read<EvidenceCubit>().pick(slot, source);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final item = state.items[kind];
-    final label = kind == CargoPhotoKind.overall
-        ? 'Toàn bộ hàng'
-        : 'Hàng đã cố định trên xe';
+    final item = state.items[slot];
+    final label = switch (slot) {
+      0 => 'Toàn bộ hàng',
+      1 => 'Hàng đã cố định trên xe',
+      _ => 'Ảnh thêm ${slot - 1}',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -62,7 +64,7 @@ class CargoPhotoTile extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              key: Key('photo-${kind.name}'),
+              key: Key('photo-$slot'),
               onTap: state.busy ? null : () => _pick(context),
               child: Stack(
                 fit: StackFit.expand,
@@ -110,7 +112,7 @@ class CargoPhotoTile extends StatelessWidget {
                             ),
                           ),
                           onPressed: () =>
-                              context.read<EvidenceCubit>().remove(kind),
+                              context.read<EvidenceCubit>().remove(slot),
                           icon: const AppIcon(
                             'close',
                             color: Colors.white,
@@ -165,10 +167,10 @@ class CargoPhotoTile extends StatelessWidget {
           Text(item!.error!, style: appText(size: 10, color: AppColors.red)),
           if (!item.needsRetake)
             TextButton(
-              key: Key('retry-${kind.name}'),
+              key: Key('retry-$slot'),
               onPressed: state.busy
                   ? null
-                  : () => context.read<EvidenceCubit>().retry(kind),
+                  : () => context.read<EvidenceCubit>().retry(slot),
               child: const Text('Tải lại ảnh'),
             ),
         ],

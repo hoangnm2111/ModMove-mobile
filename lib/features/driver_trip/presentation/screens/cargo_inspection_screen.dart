@@ -25,6 +25,10 @@ class CargoInspectionScreen extends StatelessWidget {
       final needsCash = job.payment == PaymentMethod.cashSender && !job.paid;
       // GB-11, DECISIONS 6.5: khách chọn lúc đặt đơn có duyệt ảnh lấy hàng hay không.
       final requiredPhotos = job.requiredPickupPhotos;
+      final maxPhotos = AppRules.rules.maxPickupPhotos;
+      // Luôn hiện đủ ô bắt buộc, thêm 1 ô trống sau ảnh cuối cùng cho tới khi đủ tối đa.
+      final lastSlot = state.items.keys.fold(-1, (a, b) => a > b ? a : b);
+      final slots = (lastSlot + 2).clamp(requiredPhotos, maxPhotos < requiredPhotos ? requiredPhotos : maxPhotos);
       return Scaffold(
         appBar: AppHeader(
           'Kiểm tra hàng',
@@ -59,7 +63,7 @@ class CargoInspectionScreen extends StatelessWidget {
               ),
             if (trip.review == EvidenceReview.rejected)
               TripError(
-                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại đủ $requiredPhotos ảnh trước khi gửi.',
+                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ít nhất $requiredPhotos ảnh trước khi gửi.',
               ),
             if (state.error != null) TripError(state.error!),
             if (tripState.error != null) TripError(tripState.error!),
@@ -195,31 +199,29 @@ class CargoInspectionScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             if (requiredPhotos > 0) ...[
-              SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/$requiredPhotos (bắt buộc)', size: 15),
+              SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/$maxPhotos (ít nhất $requiredPhotos)', size: 15),
               Text(
-                'Khách yêu cầu kiểm tra hàng: chụp đủ $requiredPhotos ảnh, khách duyệt ảnh thì xe mới chạy.',
+                'Khách yêu cầu kiểm tra hàng: chụp $requiredPhotos–$maxPhotos ảnh, khách duyệt ảnh thì xe mới chạy.',
                 key: const Key('pickup-photos-required'),
                 style: appText(size: 12, color: AppColors.secondary),
               ),
               const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: CargoPhotoTile(
-                      kind: CargoPhotoKind.overall,
-                      state: state,
-                    ),
+              for (var row = 0; row < slots; row += 2)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: CargoPhotoTile(slot: row, state: state)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: row + 1 < slots
+                            ? CargoPhotoTile(slot: row + 1, state: state)
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: CargoPhotoTile(
-                      kind: CargoPhotoKind.secured,
-                      state: state,
-                    ),
-                  ),
-                ],
-              ),
+                ),
             ] else
               const Notice(
                 'Khách không yêu cầu ảnh lấy hàng: kiểm tra xong bấm "Xác nhận đã lấy hàng" là bắt đầu giao.',

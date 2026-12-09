@@ -51,8 +51,8 @@ Future<void> clickTrip(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> chooseCargo(WidgetTester tester, CargoPhotoKind kind) async {
-  await clickTrip(tester, find.byKey(Key('photo-${kind.name}')));
+Future<void> chooseCargo(WidgetTester tester, int slot) async {
+  await clickTrip(tester, find.byKey(Key('photo-$slot')));
   await clickTrip(tester, find.text('Dùng ảnh mẫu mô phỏng'));
 }
 
@@ -113,11 +113,11 @@ void main() {
         await clickTrip(tester, find.byKey(Key('cargo-check-$i')));
       }
       await tester.runAsync(() => repo.simulate(TripSimulation.uploadFailure));
-      await chooseCargo(tester, CargoPhotoKind.overall);
+      await chooseCargo(tester, 0);
       expect(find.text('Tải lại ảnh'), findsOneWidget);
-      await clickTrip(tester, find.byKey(const Key('retry-overall')));
-      await chooseCargo(tester, CargoPhotoKind.secured);
-      expect(find.text('Ảnh bằng chứng 2/2 (bắt buộc)'), findsOneWidget);
+      await clickTrip(tester, find.byKey(const Key('retry-0')));
+      await chooseCargo(tester, 1);
+      expect(find.text('Ảnh bằng chứng 2/5 (ít nhất 2)'), findsOneWidget);
       await tester.runAsync(() async {
         final context = tester.element(find.byType(Scaffold).last);
         for (final asset in ['mock-cargo-overall', 'mock-cargo-secured']) {
@@ -140,14 +140,14 @@ void main() {
       await tester.pumpAndSettle();
       if (find.text('Chụp lại ảnh').evaluate().isEmpty) {
         await tester.scrollUntilVisible(
-          find.byKey(const Key('photo-overall')),
+          find.byKey(const Key('photo-0')),
           150,
           scrollable: find.byType(Scrollable).last,
         );
       }
       expect(find.text('Chụp lại ảnh'), findsNWidgets(2));
-      for (final kind in CargoPhotoKind.values) {
-        await chooseCargo(tester, kind);
+      for (var slot = 0; slot < 2; slot++) {
+        await chooseCargo(tester, slot);
       }
       await clickTrip(tester, find.byKey(const Key('submit-inspection')));
       expect(repo.current.trip!.attempts, 2);

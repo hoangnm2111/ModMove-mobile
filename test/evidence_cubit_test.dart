@@ -17,8 +17,16 @@ class TestPhotos implements CargoPhotoRepository {
   @override
   Future<CargoPhoto?> pick(CargoPhotoKind kind, CargoPhotoSource source) async {
     calls++;
-    return photo(kind);
+    // Mỗi lần chọn là một ảnh khác, để chọn được tới 5 ảnh mà không bị chặn ảnh trùng.
+    final base = photo(kind);
+    return CargoPhoto(kind: kind, name: base.name, bytes: Uint8List.fromList([...base.bytes, calls]));
   }
+}
+
+/// Luôn trả cùng một ảnh: để thử chặn ảnh trùng.
+class SamePhotos implements CargoPhotoRepository {
+  @override
+  Future<CargoPhoto?> pick(CargoPhotoKind kind, CargoPhotoSource source) async => photo(CargoPhotoKind.overall);
 }
 
 Future<MockDriverTripRepository> atPickup({bool cash = false, bool requirePickupPhotos = true}) async {
@@ -39,6 +47,54 @@ Future<List<UploadedEvidence>> uploadBoth(
     await repo.upload(photo(kind), (_) {}),
 ];
 void main() {
+  test('customer asked for pickup photos: driver can send 2 to 5 photos, never a 6th (GB-11)', () async {
+    final repo = await atPickup();
+    final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
+    addTearDown(() async {
+      await cubit.close();
+      await repo.close();
+    });
+    for (var slot = 0; slot < 6; slot++) {
+      await cubit.pick(slot, CargoPhotoSource.sample);
+    }
+    expect(cubit.state.items.keys, [0, 1, 2, 3, 4]);
+    expect(cubit.state.uploadedCount, 5);
+    for (var i = 0; i < 4; i++) {
+      cubit.check(i, true);
+    }
+    await cubit.submit();
+    expect(cubit.state.error, isNull);
+    expect(repo.current.trip!.evidence, hasLength(5));
+    expect(repo.current.trip!.stage, TripStage.pickedUp);
+  });
+  test('the repository refuses a 6th pickup photo', () async {
+    final repo = await atPickup();
+    addTearDown(repo.close);
+    final evidence = [
+      for (var i = 0; i < 6; i++)
+        await repo.upload(
+          CargoPhoto(kind: CargoPhotoKind.overall, name: '$i.png', bytes: Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10, i])),
+          (_) {},
+        ),
+    ];
+    await expectLater(
+      repo.submitInspection(evidence: evidence, checklist: [true, true, true, true], note: '', cashCollected: false),
+      throwsA(isA<TripFailure>().having((e) => e.message, 'message', contains('Tối đa 5 ảnh'))),
+    );
+    expect(repo.current.trip!.stage, TripStage.arrived);
+  });
+  test('the same photo cannot fill two slots', () async {
+    final repo = await atPickup();
+    final cubit = EvidenceCubit(DriverTripActions(repo), SamePhotos());
+    addTearDown(() async {
+      await cubit.close();
+      await repo.close();
+    });
+    await cubit.pick(0, CargoPhotoSource.sample);
+    await cubit.pick(1, CargoPhotoSource.sample);
+    expect(cubit.state.items.keys, [0]);
+    expect(cubit.state.error, contains('đã có trong danh sách'));
+  });
   test(
     'upload retry retains photo and only two photos plus checklist can submit',
     () async {
@@ -50,20 +106,20 @@ void main() {
         await repo.close();
       });
       await repo.simulate(TripSimulation.uploadFailure);
-      await cubit.pick(CargoPhotoKind.overall, CargoPhotoSource.sample);
-      final bytes = cubit.state.items[CargoPhotoKind.overall]!.photo.bytes;
+      await cubit.pick(0, CargoPhotoSource.sample);
+      final bytes = cubit.state.items[0]!.photo.bytes;
       expect(cubit.state.uploadedCount, 0);
-      expect(cubit.state.items[CargoPhotoKind.overall]!.error, isNotNull);
-      await cubit.retry(CargoPhotoKind.overall);
+      expect(cubit.state.items[0]!.error, isNotNull);
+      await cubit.retry(0);
       expect(picker.calls, 1);
       expect(
-        cubit.state.items[CargoPhotoKind.overall]!.photo.bytes,
+        cubit.state.items[0]!.photo.bytes,
         same(bytes),
       );
       await cubit.submit();
       expect(repo.current.trip!.stage, TripStage.arrived);
       expect(cubit.state.error, isNotNull);
-      await cubit.pick(CargoPhotoKind.secured, CargoPhotoSource.sample);
+      await cubit.pick(1, CargoPhotoSource.sample);
       for (var i = 0; i < 4; i++) {
         cubit.check(i, true);
       }
@@ -72,7 +128,7 @@ void main() {
       expect(repo.current.trip!.stage, TripStage.pickedUp);
       expect(repo.current.trip!.review, EvidenceReview.pending);
       expect(repo.current.trip!.attempts, 1);
-      await cubit.pick(CargoPhotoKind.overall, CargoPhotoSource.sample);
+      await cubit.pick(0, CargoPhotoSource.sample);
       expect(picker.calls, 2);
       await repo.simulate(TripSimulation.customerApproves);
       expect(repo.current.trip!.stage, TripStage.inTransit);
@@ -91,7 +147,7 @@ void main() {
 
     expect(repo.current.trip!.job.requiredPickupPhotos, 2);
     await cubit.submit();
-    expect(cubit.state.error, contains('chụp đủ 2 ảnh'));
+    expect(cubit.state.error, contains('chụp ít nhất 2 ảnh'));
     expect(repo.current.trip!.stage, TripStage.arrived);
   });
   test('customer declined pickup photos: a full checklist submits and the trip starts at once (DECISIONS 6.5)', () async {
@@ -118,7 +174,7 @@ void main() {
       await repo.close();
     });
     await repo.simulate(TripSimulation.uploadFailure);
-    await cubit.pick(CargoPhotoKind.overall, CargoPhotoSource.sample);
+    await cubit.pick(0, CargoPhotoSource.sample);
     for (var i = 0; i < 4; i++) {
       cubit.check(i, true);
     }
@@ -134,8 +190,8 @@ void main() {
         await cubit.close();
         await repo.close();
       });
-      for (final kind in CargoPhotoKind.values) {
-        await cubit.pick(kind, CargoPhotoSource.sample);
+      for (var slot = 0; slot < 2; slot++) {
+        await cubit.pick(slot, CargoPhotoSource.sample);
       }
       for (var i = 0; i < 4; i++) {
         cubit.check(i, true);
@@ -148,10 +204,10 @@ void main() {
         isTrue,
       );
       expect(cubit.state.uploadedCount, 0);
-      await cubit.retry(CargoPhotoKind.overall);
+      await cubit.retry(0);
       expect(cubit.state.uploadedCount, 0);
-      for (final kind in CargoPhotoKind.values) {
-        await cubit.pick(kind, CargoPhotoSource.sample);
+      for (var slot = 0; slot < 2; slot++) {
+        await cubit.pick(slot, CargoPhotoSource.sample);
       }
       await cubit.submit();
       expect(repo.current.trip!.attempts, 2);

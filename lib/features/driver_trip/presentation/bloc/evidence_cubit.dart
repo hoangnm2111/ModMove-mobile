@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/config/platform_config.dart';
 import '../../domain/entities/trip_models.dart';
 import '../../domain/repositories/driver_trip_repository.dart';
 import '../../domain/usecases/driver_trip_actions.dart';
@@ -22,7 +23,7 @@ class EvidenceItem {
 
 class EvidenceState {
   EvidenceState({
-    Map<CargoPhotoKind, EvidenceItem> items = const {},
+    Map<int, EvidenceItem> items = const {},
     List<bool> checklist = const [false, false, false, false],
     this.note = '',
     this.cashCollected = false,
@@ -30,7 +31,7 @@ class EvidenceState {
     this.error,
   }) : items = Map.unmodifiable(items),
        checklist = List.unmodifiable(checklist);
-  final Map<CargoPhotoKind, EvidenceItem> items;
+  final Map<int, EvidenceItem> items;
   final List<bool> checklist;
   final String note;
   final bool cashCollected, busy;
@@ -40,7 +41,7 @@ class EvidenceState {
   bool get ready =>
       !busy && items.values.every((item) => item.uploaded != null) && checklist.every((item) => item); // ảnh không bắt buộc (DECISIONS 6.5), ảnh đã chọn thì phải tải xong
   EvidenceState copyWith({
-    Map<CargoPhotoKind, EvidenceItem>? items,
+    Map<int, EvidenceItem>? items,
     List<bool>? checklist,
     String? note,
     bool? cashCollected,
@@ -81,8 +82,8 @@ class EvidenceCubit extends Cubit<EvidenceState> {
       emit(
         state.copyWith(
           items: state.items.map(
-            (kind, item) => MapEntry(
-              kind,
+            (slot, item) => MapEntry(
+              slot,
               EvidenceItem(
                 item.photo,
                 needsRetake: true,
@@ -115,31 +116,32 @@ class EvidenceCubit extends Cubit<EvidenceState> {
     if (!state.busy && _editable) emit(state.copyWith(cashCollected: value));
   }
 
-  void remove(CargoPhotoKind kind) {
+  void remove(int slot) {
     if (state.busy || !_editable) return;
-    emit(state.copyWith(items: {...state.items}..remove(kind)));
+    emit(state.copyWith(items: {...state.items}..remove(slot)));
   }
 
-  void _item(CargoPhotoKind kind, EvidenceItem item) {
-    if (!isClosed) emit(state.copyWith(items: {...state.items, kind: item}));
+  void _item(int slot, EvidenceItem item) {
+    if (!isClosed) emit(state.copyWith(items: {...state.items, slot: item}));
   }
 
-  Future<void> pick(CargoPhotoKind kind, CargoPhotoSource source) async {
-    if (state.busy || !_editable) return;
+  /// Ô 0 là ảnh toàn bộ hàng, các ô sau là hàng đã cố định / ảnh thêm; tối đa [PlatformRules.maxPickupPhotos] ô.
+  static CargoPhotoKind kindOf(int slot) => slot == 0 ? CargoPhotoKind.overall : CargoPhotoKind.secured;
+
+  Future<void> pick(int slot, CargoPhotoSource source) async {
+    if (state.busy || !_editable || slot < 0 || slot >= AppRules.rules.maxPickupPhotos) return;
     final epoch = _epoch;
     emit(state.copyWith(busy: true));
     try {
-      final photo = await photos.pick(kind, source);
+      final photo = await photos.pick(kindOf(slot), source);
       if (photo == null || isClosed || epoch != _epoch || !_editable) return;
       if (state.items.entries.any(
-        (e) => e.key != kind && listEquals(e.value.photo.bytes, photo.bytes),
+        (e) => e.key != slot && listEquals(e.value.photo.bytes, photo.bytes),
       )) {
-        throw const TripFailure(
-          'Chọn hai ảnh khác nhau: toàn bộ hàng và hàng đã cố định.',
-        );
+        throw const TripFailure('Ảnh này đã có trong danh sách. Chọn ảnh khác.');
       }
-      _item(kind, EvidenceItem(photo));
-      await _upload(kind, photo, epoch);
+      _item(slot, EvidenceItem(photo));
+      await _upload(slot, photo, epoch);
     } catch (e) {
       if (!isClosed && epoch == _epoch) {
         emit(
@@ -157,20 +159,20 @@ class EvidenceCubit extends Cubit<EvidenceState> {
     }
   }
 
-  Future<void> _upload(CargoPhotoKind kind, CargoPhoto photo, int epoch) async {
+  Future<void> _upload(int slot, CargoPhoto photo, int epoch) async {
     try {
       final result = await actions.repository.upload(photo, (progress) {
         if (!isClosed && epoch == _epoch) {
-          _item(kind, EvidenceItem(photo, progress: progress));
+          _item(slot, EvidenceItem(photo, progress: progress));
         }
       });
       if (!isClosed && epoch == _epoch) {
-        _item(kind, EvidenceItem(photo, uploaded: result, progress: 1));
+        _item(slot, EvidenceItem(photo, uploaded: result, progress: 1));
       }
     } catch (e) {
       if (!isClosed && epoch == _epoch) {
         _item(
-          kind,
+          slot,
           EvidenceItem(
             photo,
             error: e is TripFailure ? e.message : 'Chưa tải được ảnh. Thử lại.',
@@ -180,12 +182,12 @@ class EvidenceCubit extends Cubit<EvidenceState> {
     }
   }
 
-  Future<void> retry(CargoPhotoKind kind) async {
-    final item = state.items[kind];
+  Future<void> retry(int slot) async {
+    final item = state.items[slot];
     if (state.busy || !_editable || item == null || item.needsRetake) return;
     emit(state.copyWith(busy: true));
     final epoch = _epoch;
-    await _upload(kind, item.photo, epoch);
+    await _upload(slot, item.photo, epoch);
     if (!isClosed && epoch == _epoch) emit(state.copyWith(busy: false));
   }
 
@@ -195,8 +197,8 @@ class EvidenceCubit extends Cubit<EvidenceState> {
     emit(state.copyWith(busy: true));
     try {
       await actions.submit(
-        evidence: state.items.values
-            .map((i) => i.uploaded)
+        evidence: (state.items.keys.toList()..sort())
+            .map((slot) => state.items[slot]!.uploaded)
             .whereType<UploadedEvidence>()
             .toList(),
         checklist: state.checklist,

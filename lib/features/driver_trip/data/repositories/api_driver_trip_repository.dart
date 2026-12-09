@@ -731,8 +731,10 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     // GB-11, DECISIONS 6.5: khách chọn duyệt ảnh thì lần nào cũng phải đủ ảnh (cả lần gửi lại sau khi bị từ chối).
     final required = trip.job.requiredPickupPhotos;
     if (evidence.length < required) {
-      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp đủ $required ảnh lấy hàng.');
+      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp ít nhất $required ảnh lấy hàng.');
     }
+    final max = AppRules.rules.maxPickupPhotos;
+    if (evidence.length > max) throw TripFailure('Tối đa $max ảnh lấy hàng.');
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     if (trip.job.payment == PaymentMethod.cashSender && !trip.job.paid) {
       if (!cashCollected) {

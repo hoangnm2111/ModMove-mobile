@@ -285,10 +285,11 @@ class DeliveryJob {
   /// Kích thước món lớn nhất khách khai ("Dài 100 × Rộng 130 × Cao 100 cm"); null khi BE không trả.
   String? get cargoSize => lengthCm > 0 && widthCm > 0 && heightCm > 0 ? dimensions(lengthCm, widthCm, heightCm) : null;
 
-  /// GB-11, DECISIONS 6.5: số ảnh lấy hàng phải gửi. Khách chọn duyệt ảnh: theo BE (2), tối đa 2 ô ảnh trên app;
-  /// khách chọn không duyệt: 0, chuyến chạy ngay sau khi lấy hàng.
-  int get requiredPickupPhotos =>
-      requirePickupPhotos ? AppRules.rules.minPickupPhotos.clamp(1, CargoPhotoKind.values.length) : 0;
+  /// GB-11, DECISIONS 6.5: số ảnh lấy hàng tối thiểu. Khách chọn duyệt ảnh: theo BE (2), gửi được tới
+  /// [PlatformRules.maxPickupPhotos] ảnh; khách chọn không duyệt: 0, chuyến chạy ngay sau khi lấy hàng.
+  int get requiredPickupPhotos => requirePickupPhotos
+      ? AppRules.rules.minPickupPhotos.clamp(1, AppRules.rules.maxPickupPhotos.clamp(1, 99))
+      : 0;
   bool expiredAt(DateTime now) =>
       !now.isBefore(createdAt.add(JobOffer.matchingWindow));
 }
