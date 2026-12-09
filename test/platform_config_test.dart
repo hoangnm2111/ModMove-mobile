@@ -40,7 +40,6 @@ Map<String, Object?> _config() => {
     'maxPhotoSizeMb': 3,
     'maxOrderNoteLength': 300,
     'minPickupPhotos': 3,
-    'maxPickupSubmissions': 4,
     'maxEvidencePhotos': 2,
     'matchingTimeoutMinutes': 15,
     'unpaidPaymentMinutes': 45,

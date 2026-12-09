@@ -64,8 +64,6 @@ enum TripSimulation {
   advanceRoute,
   uploadFailure,
   requestFailure,
-  customerApproves,
-  customerRejects,
   emptyJobs,
   lowDeposit,
 }

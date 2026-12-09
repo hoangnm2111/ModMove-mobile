@@ -36,7 +36,6 @@ class BookingDraft {
     this.paymentMethod = 'PayOS',
     this.payerRole = 'Sender',
     this.agreedWarranty = false,
-    this.requirePickupPhotos = true,
   });
 
   final String pickupAddress,
@@ -53,9 +52,6 @@ class BookingDraft {
   final List<String> photos;
   final bool noProhibitedCargo, loadingService, agreedWarranty;
 
-  /// DECISIONS 6.5: Có (mặc định) = tài xế chụp 2–5 ảnh hàng ở điểm lấy, khách duyệt rồi xe mới chạy;
-  /// Không = xe chạy ngay sau khi lấy hàng.
-  final bool requirePickupPhotos;
   final int? vehicleTypeId;
 
   /// Khách đã nhập gì đáng giữ lại chưa (nháp trống thì không lưu).
@@ -102,7 +98,6 @@ class BookingDraft {
     String? paymentMethod,
     String? payerRole,
     bool? agreedWarranty,
-    bool? requirePickupPhotos,
   }) => BookingDraft(
     pickupAddress: pickupAddress ?? this.pickupAddress,
     dropoffAddress: dropoffAddress ?? this.dropoffAddress,
@@ -128,7 +123,6 @@ class BookingDraft {
     paymentMethod: paymentMethod ?? this.paymentMethod,
     payerRole: payerRole ?? this.payerRole,
     agreedWarranty: agreedWarranty ?? this.agreedWarranty,
-    requirePickupPhotos: requirePickupPhotos ?? this.requirePickupPhotos,
   );
 
   /// Lưu nháp: không lưu mã giảm giá và các ô đồng ý, để khách xác nhận lại khi mở nháp.
@@ -154,7 +148,6 @@ class BookingDraft {
     'loadingService': loadingService,
     'paymentMethod': paymentMethod,
     'payerRole': payerRole,
-    'requirePickupPhotos': requirePickupPhotos,
   };
 
   factory BookingDraft.fromJson(Map<String, dynamic> j) {
@@ -182,7 +175,6 @@ class BookingDraft {
       loadingService: j['loadingService'] == true,
       paymentMethod: s('paymentMethod').isEmpty ? 'PayOS' : s('paymentMethod'),
       payerRole: s('payerRole').isEmpty ? 'Sender' : s('payerRole'),
-      requirePickupPhotos: j['requirePickupPhotos'] != false, // nháp cũ chưa có ô này: Có
     );
   }
 }
@@ -548,7 +540,6 @@ class BookingCubit extends Cubit<BookingState> {
         'paymentMethod': d.paymentMethod,
         'payerRole': d.paymentMethod == 'Cash' ? d.payerRole : null,
         'prohibitedGoodsCommitment': d.noProhibitedCargo,
-        'requirePickupPhotos': d.requirePickupPhotos,
         'expectedTotalFee': fresh.totalFee.round(),
       });
       _saveTimer?.cancel();

@@ -3,9 +3,7 @@ import '../../../../core/format/formatters.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-enum TripStage { accepted, arrived, pickedUp, inTransit, cancelled }
-
-enum EvidenceReview { none, pending, approved, rejected }
+enum TripStage { accepted, arrived, inTransit, cancelled }
 
 enum CargoPhotoKind { overall, secured }
 
@@ -248,7 +246,6 @@ class DeliveryJob {
     this.lengthCm = 0,
     this.widthCm = 0,
     this.heightCm = 0,
-    this.requirePickupPhotos = true,
     this.cargoNotes,
     this.cargoPhotoUrls = const [],
   });
@@ -263,9 +260,6 @@ class DeliveryJob {
 
   /// GB-06: ảnh hàng khách chụp lúc đặt đơn, để tài xế đối chiếu trước khi chụp ảnh lấy hàng.
   final List<String> cargoPhotoUrls;
-
-  /// DECISIONS 6.5: khách chọn lúc đặt đơn. true = gửi 2–5 ảnh lấy hàng để khách duyệt; false = không cần ảnh, chuyến chạy ngay.
-  final bool requirePickupPhotos;
 
   /// DECISIONS 7.2: đơn được chuyển cho tài xế này sau khi hàng đã lên xe tài xế trước. [pickupPoint] khi đó là chỗ
   /// xe cũ (BE `handoverPoint`), còn [pickup] vẫn là địa chỉ lấy hàng gốc để đối chiếu.
@@ -292,11 +286,9 @@ class DeliveryJob {
   /// Kích thước món lớn nhất khách khai ("Dài 100 × Rộng 130 × Cao 100 cm"); null khi BE không trả.
   String? get cargoSize => lengthCm > 0 && widthCm > 0 && heightCm > 0 ? dimensions(lengthCm, widthCm, heightCm) : null;
 
-  /// GB-11, DECISIONS 6.5: số ảnh lấy hàng tối thiểu. Khách chọn duyệt ảnh: theo BE (2), gửi được tới
-  /// [PlatformRules.maxPickupPhotos] ảnh; khách chọn không duyệt: 0, chuyến chạy ngay sau khi lấy hàng.
-  int get requiredPickupPhotos => requirePickupPhotos
-      ? AppRules.rules.minPickupPhotos.clamp(1, AppRules.rules.maxPickupPhotos.clamp(1, 99))
-      : 0;
+  /// GB-11, DECISIONS 6.3: số ảnh lấy hàng tối thiểu theo BE (2), gửi được tới [PlatformRules.maxPickupPhotos] ảnh.
+  /// Ảnh là bằng chứng của tài xế; khách không duyệt, chuyến chạy ngay sau khi gửi.
+  int get requiredPickupPhotos => AppRules.rules.minPickupPhotos.clamp(1, AppRules.rules.maxPickupPhotos.clamp(1, 99));
   bool expiredAt(DateTime now) =>
       !now.isBefore(createdAt.add(JobOffer.matchingWindow));
 }
@@ -339,9 +331,6 @@ class ActiveTrip {
   ActiveTrip({
     required this.job,
     this.stage = TripStage.accepted,
-    this.review = EvidenceReview.none,
-    this.attempts = 0,
-    this.reason,
     this.arrivedAt,
     this.submittedAt,
     this.cashCollected = false,
@@ -353,9 +342,6 @@ class ActiveTrip {
        incidents = List.unmodifiable(incidents);
   final DeliveryJob job;
   final TripStage stage;
-  final EvidenceReview review;
-  final int attempts;
-  final String? reason;
   final String note;
   final DateTime? arrivedAt, submittedAt;
   final bool cashCollected;
@@ -370,16 +356,10 @@ class ActiveTrip {
 
   /// Sự cố do khách báo còn mở: chỉ nhắc, không khóa nút.
   TripIncident? get customerOpenIncident => incidents.where((i) => i.isOpen && !i.reportedByYou).firstOrNull;
-  bool get editable =>
-      (stage == TripStage.arrived ||
-          stage == TripStage.pickedUp && review == EvidenceReview.rejected) &&
-      attempts < 5;
+  bool get editable => stage == TripStage.arrived;
   bool get ongoing => stage != TripStage.cancelled;
   ActiveTrip copyWith({
     TripStage? stage,
-    EvidenceReview? review,
-    int? attempts,
-    String? reason,
     DateTime? arrivedAt,
     DateTime? submittedAt,
     bool? cashCollected,
@@ -390,9 +370,6 @@ class ActiveTrip {
   }) => ActiveTrip(
     job: job,
     stage: stage ?? this.stage,
-    review: review ?? this.review,
-    attempts: attempts ?? this.attempts,
-    reason: reason,
     arrivedAt: arrivedAt ?? this.arrivedAt,
     submittedAt: submittedAt ?? this.submittedAt,
     cashCollected: cashCollected ?? this.cashCollected,

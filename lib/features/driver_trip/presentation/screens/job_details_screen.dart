@@ -121,9 +121,7 @@ class JobDetailsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          job.requirePickupPhotos
-                              ? 'Khách yêu cầu chụp ảnh hàng khi lấy để duyệt trước khi chạy.'
-                              : 'Khách không yêu cầu ảnh lấy hàng.',
+                          'Khi lấy hàng, bạn chụp ít nhất ${job.requiredPickupPhotos} ảnh hàng làm bằng chứng; chuyến chạy ngay sau khi gửi ảnh.',
                           key: const Key('job-pickup-photos'),
                           style: appText(size: 12, color: AppColors.muted),
                         ),

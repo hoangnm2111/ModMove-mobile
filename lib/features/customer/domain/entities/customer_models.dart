@@ -186,14 +186,13 @@ class OrderDriver {
 }
 
 class OrderProof {
-  const OrderProof(this.pickupPhotoUrls, this.proofStatus, this.submissionCount, this.rejectionReason, this.deliveryPhotoUrl, this.deliveredAt);
+  const OrderProof(this.pickupPhotoUrls, this.proofStatus, this.deliveryPhotoUrl, this.deliveredAt);
   final List<String> pickupPhotoUrls;
   final String proofStatus; // Pending | Verified | Rejected
-  final int submissionCount;
-  final String? rejectionReason, deliveryPhotoUrl;
+  final String? deliveryPhotoUrl;
   final DateTime? deliveredAt;
   factory OrderProof.fromJson(Map<String, dynamic> j) =>
-      OrderProof(_sl(j['pickupPhotoUrls']), _s(j['proofStatus']), _i(j['pickupSubmissionCount']), j['rejectionReason'] as String?, j['deliveryPhotoUrl'] as String?, _dtn(j['deliveredAt']));
+      OrderProof(_sl(j['pickupPhotoUrls']), _s(j['proofStatus']), j['deliveryPhotoUrl'] as String?, _dtn(j['deliveredAt']));
 }
 
 class StatusHistory {
@@ -246,14 +245,10 @@ class OrderDetail {
     this.senderPhone,
     this.pickupNote,
     this.dropoffNote,
-    this.requirePickupPhotos = true,
   });
 
   /// Người giao hàng ở điểm lấy và ghi chú hai điểm; null ở các đơn đặt trước khi có các thông tin này.
   final String? senderName, senderPhone, pickupNote, dropoffNote;
-
-  /// DECISIONS 6.5: khách chọn lúc đặt có duyệt ảnh lấy hàng không (BE cũ không trả = có).
-  final bool requirePickupPhotos;
 
   /// Sự cố do tài xế báo còn mở: chuyến tạm dừng, khách chưa duyệt được ảnh lấy hàng (null = không chặn).
   final int? pendingDriverIncidentId;
@@ -293,7 +288,6 @@ class OrderDetail {
     senderPhone: _blankToNull(j['senderPhone']),
     pickupNote: _blankToNull(j['pickupNote']),
     dropoffNote: _blankToNull(j['dropoffNote']),
-    requirePickupPhotos: j['requirePickupPhotos'] != false,
     distanceKm: _d(j['estimatedDistanceKm']),
     durationMin: _i(j['estimatedDurationMin']),
     hasLoadingService: j['hasLoadingService'] as bool? ?? false,

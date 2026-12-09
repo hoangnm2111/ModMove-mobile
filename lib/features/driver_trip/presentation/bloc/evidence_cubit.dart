@@ -66,7 +66,6 @@ class EvidenceCubit extends Cubit<EvidenceState> {
   final CargoPhotoRepository photos;
   late final StreamSubscription<DriverSession> _subscription;
   String? _tripId;
-  EvidenceReview? _lastReview;
   int _epoch = 0;
   bool get _editable => actions.repository.current.trip?.editable ?? false;
   void _session(DriverSession session) {
@@ -77,24 +76,6 @@ class EvidenceCubit extends Cubit<EvidenceState> {
       _epoch++;
       emit(EvidenceState());
     }
-    if (trip?.review == EvidenceReview.rejected &&
-        _lastReview != EvidenceReview.rejected) {
-      emit(
-        state.copyWith(
-          items: state.items.map(
-            (slot, item) => MapEntry(
-              slot,
-              EvidenceItem(
-                item.photo,
-                needsRetake: true,
-                error: 'Khách yêu cầu chụp lại ảnh.',
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    _lastReview = trip?.review;
     if (trip != null && !trip.ongoing) {
       _epoch++;
       emit(state.copyWith(busy: false));

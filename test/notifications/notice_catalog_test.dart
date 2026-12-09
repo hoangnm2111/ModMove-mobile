@@ -13,10 +13,10 @@ void main() {
   });
 
   test('chữ dự phòng điền {orderCode}', () {
-    final n = noticeFor('PICKUP_PHOTOS_TO_REVIEW', data: {'orderId': '7', 'orderCode': 'MM01'});
-    expect(n.kind, NoticeKind.warning);
-    expect(n.body, 'Ảnh kiểm hàng của đơn MM01 đã sẵn sàng. Vui lòng duyệt trước khi xe khởi hành.');
-    expect(n.duration, const Duration(seconds: 6));
+    final n = noticeFor('DRIVER_ARRIVED', data: {'orderId': '7', 'orderCode': 'MM01'});
+    expect(n.kind, NoticeKind.info);
+    expect(n.body, 'Tài xế đã đến điểm lấy hàng của đơn MM01.');
+    expect(noticeCatalog.containsKey('PICKUP_PHOTOS_TO_REVIEW'), isFalse); // DECISIONS 6.3: khách không duyệt ảnh
   });
 
   test('mã lạ giữ chữ của server, mức info, không có đích', () {

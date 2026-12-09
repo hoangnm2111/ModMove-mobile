@@ -8,7 +8,7 @@ import 'package:modmove_mobile/features/onboarding/presentation/controllers/prof
 
 DeliveryJob job(String id) => DeliveryJob(id: id, pickup: 'A', dropoff: 'B', pickupPoint: const GeoPoint(10, 106), dropoffPoint: const GeoPoint(10.1, 106.1), createdAt: DateTime(2026, 11, 12), code: 'MM$id');
 DriverSession session({JobOffer? offer, ActiveTrip? trip}) => DriverSession(offer: offer, trip: trip);
-ActiveTrip trip({TripStage stage = TripStage.accepted, EvidenceReview review = EvidenceReview.none, String? reason, bool cash = false}) => ActiveTrip(job: job('J1'), stage: stage, review: review, reason: reason, cashCollected: cash);
+ActiveTrip trip({TripStage stage = TripStage.accepted, bool cash = false}) => ActiveTrip(job: job('J1'), stage: stage, cashCollected: cash);
 List<String> types(List<AppNotice> n) => [for (final x in n) x.type];
 
 DriverPresentationState profile(ApprovalStatus status, {String? reason}) => DriverPresentationState(
@@ -21,12 +21,6 @@ DriverPresentationState profile(ApprovalStatus status, {String? reason}) => Driv
 
 void main() {
   test('đơn mới → NEW_MATCHING_ORDER', () => expect(types(tripNotices(session(), session(offer: JobOffer(job('J1'), DateTime(2026, 11, 12))))), ['NEW_MATCHING_ORDER']));
-  test('duyệt ảnh → PICKUP_APPROVED', () => expect(types(tripNotices(session(trip: trip(review: EvidenceReview.pending)), session(trip: trip(review: EvidenceReview.approved)))), ['PICKUP_APPROVED']));
-  test('từ chối ảnh → PICKUP_REJECTED kèm lý do', () {
-    final n = tripNotices(session(trip: trip(review: EvidenceReview.pending)), session(trip: trip(review: EvidenceReview.rejected, reason: 'Ảnh mờ')));
-    expect(types(n), ['PICKUP_REJECTED']);
-    expect(n.single.body, contains('Ảnh mờ'));
-  });
   test('huỷ đơn → ORDER_CANCELLED', () => expect(types(tripNotices(session(trip: trip()), session(trip: trip(stage: TripStage.cancelled)))), ['ORDER_CANCELLED']));
   test('thu tiền mặt → CASH_COLLECTED', () => expect(types(tripNotices(session(trip: trip()), session(trip: trip(cash: true)))), ['CASH_COLLECTED']));
   test('chuyến kết thúc sau khi giao → ORDER_COMPLETED', () => expect(types(tripNotices(session(trip: trip(stage: TripStage.inTransit)), session())), ['ORDER_COMPLETED']));

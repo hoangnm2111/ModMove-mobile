@@ -495,7 +495,7 @@ class ModMoveApp extends StatelessWidget {
         } else {
           navigator.pushNamed('/driver-info-request', arguments: refundId);
         }
-      case 'PICKUP_APPROVED' || 'PICKUP_REJECTED' || 'CASH_COLLECTED':
+      case 'CASH_COLLECTED':
         navigator.pushNamed(ongoing ? '/active-trip' : '/driver-trips');
       case 'ORDER_CANCELLED' || 'ORDER_COMPLETED':
         navigator.pushNamed('/driver-trips');

@@ -44,7 +44,7 @@ lib/features/customer/
 | Đặt xe 4 bước: lộ trình (người gửi, người nhận, ghi chú từng điểm) → hàng hoá (ảnh) → loại xe (+ bản đồ) → thanh toán (+ bản đồ) | `public/FareEstimate`, `customer/Uploads`, `customer/Coupons`, `customer/Orders` | Giống web: số di động VN, hai điểm phải khác nhau, ghi chú ≤ 500 ký tự (mô tả + ghi chú bốc xếp gộp làm `specialNotes`), cam kết hàng cấm hỏi lại ở bước cuối, báo giá lại ngay trước khi gửi (`expectedTotalFee` → `FARE_CHANGED`). Khách chưa đăng nhập vẫn lập nháp, đăng nhập khi thêm ảnh hoặc gửi đơn. Nháp lưu trong máy 24 giờ (`booking-draft-v1.json`), xoá khi đăng xuất; mở lại không giữ mã giảm giá và ô đồng ý |
 | Thanh toán PayOS | `customer/Orders/{id}/payment` (`platform=App`) | GB-13, GB-31; chỉ tin webhook, quay về app qua `modmove://` |
 | Đơn hàng (lọc, tìm, phân trang) | `customer/Orders` | |
-| Chi tiết đơn + "việc cần làm tiếp" | `customer/Orders/{id}`, `/tracking`, `/cancel`, `/pickup-evidence`, `/confirm-receipt` | GB-22, GB-26, GB-18, GB-23 |
+| Chi tiết đơn + "việc cần làm tiếp" | `customer/Orders/{id}`, `/tracking`, `/cancel`, `/confirm-receipt` | GB-22, GB-26, GB-18, GB-23 |
 | Sự cố, hoàn tiền, khiếu nại, trả lời Dispatcher, rút yêu cầu | `customer/Incidents`, `customer/Refunds/*` | GB-42, GB-43 |
 | Đánh giá | `customer/Ratings` | GB-20 |
 | Tài khoản: hồ sơ, đổi mật khẩu, chính sách, hỗ trợ, xoá tài khoản | `account/*`, `public/Policies`, `public/SupportRequests`, `customer/Account` | GB-47, B8 |

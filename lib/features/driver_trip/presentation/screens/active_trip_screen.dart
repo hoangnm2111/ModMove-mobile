@@ -7,7 +7,6 @@ import '../bloc/active_trip_bloc.dart';
 import 'pickup_navigation_screen.dart';
 import 'cargo_inspection_screen.dart';
 import 'delivery_screen.dart';
-import 'pickup_approval_screen.dart';
 
 class ActiveTripScreen extends StatelessWidget {
   const ActiveTripScreen({super.key});
@@ -45,9 +44,6 @@ class ActiveTripScreen extends StatelessWidget {
           return PickupNavigationScreen(state: state);
         }
         if (trip.editable) return CargoInspectionScreen(tripState: state);
-        if (trip.stage == TripStage.pickedUp) {
-          return PickupApprovalScreen(state: state);
-        }
         return DeliveryScreen(state: state);
       },
     ),

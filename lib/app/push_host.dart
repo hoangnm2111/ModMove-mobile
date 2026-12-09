@@ -135,9 +135,7 @@ class _PushHostState extends State<PushHost> with WidgetsBindingObserver {
               ? '/driver-info-requests'
               : '/driver-info-request';
           argument = refundId;
-        case 'PICKUP_APPROVED' ||
-            'PICKUP_REJECTED' ||
-            'ORDER_STATUS_CHANGED':
+        case 'ORDER_STATUS_CHANGED':
           await trips.refresh();
           route = trips.current.trip?.ongoing == true
               ? '/active-trip'

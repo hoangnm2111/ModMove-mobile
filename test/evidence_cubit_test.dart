@@ -29,8 +29,8 @@ class SamePhotos implements CargoPhotoRepository {
   Future<CargoPhoto?> pick(CargoPhotoKind kind, CargoPhotoSource source) async => photo(CargoPhotoKind.overall);
 }
 
-Future<MockDriverTripRepository> atPickup({bool cash = false, bool requirePickupPhotos = true}) async {
-  final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false, requirePickupPhotos: requirePickupPhotos);
+Future<MockDriverTripRepository> atPickup({bool cash = false}) async {
+  final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false);
   await repo.setOnline(true);
   final id = (cash ? repo.current.jobs.last : repo.current.jobs.first).id;
   await repo.openOffer(id);
@@ -47,7 +47,7 @@ Future<List<UploadedEvidence>> uploadBoth(
     await repo.upload(photo(kind), (_) {}),
 ];
 void main() {
-  test('customer asked for pickup photos: driver can send 2 to 5 photos, never a 6th (GB-11)', () async {
+  test('driver can send 2 to 5 pickup photos, never a 6th (GB-11)', () async {
     final repo = await atPickup();
     final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
     addTearDown(() async {
@@ -65,7 +65,7 @@ void main() {
     await cubit.submit();
     expect(cubit.state.error, isNull);
     expect(repo.current.trip!.evidence, hasLength(5));
-    expect(repo.current.trip!.stage, TripStage.pickedUp);
+    expect(repo.current.trip!.stage, TripStage.inTransit);
   });
   test('the repository refuses a 6th pickup photo', () async {
     final repo = await atPickup();
@@ -125,16 +125,13 @@ void main() {
       }
       expect(cubit.state.ready, isTrue);
       await Future.wait([cubit.submit(), cubit.submit()]);
-      expect(repo.current.trip!.stage, TripStage.pickedUp);
-      expect(repo.current.trip!.review, EvidenceReview.pending);
-      expect(repo.current.trip!.attempts, 1);
+      // DECISIONS 6.3: gửi ảnh xong là chạy luôn, không chờ khách duyệt.
+      expect(repo.current.trip!.stage, TripStage.inTransit);
       await cubit.pick(0, CargoPhotoSource.sample);
       expect(picker.calls, 2);
-      await repo.simulate(TripSimulation.customerApproves);
-      expect(repo.current.trip!.stage, TripStage.inTransit);
     },
   );
-  test('customer asked for pickup photos: no photos cannot be sent (GB-11, DECISIONS 6.5)', () async {
+  test('no photos cannot be sent (GB-11, DECISIONS 6.3)', () async {
     final repo = await atPickup();
     final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
     addTearDown(() async {
@@ -147,26 +144,10 @@ void main() {
 
     expect(repo.current.trip!.job.requiredPickupPhotos, 2);
     await cubit.submit();
-    expect(cubit.state.error, contains('chụp ít nhất 2 ảnh'));
+    expect(cubit.state.error, contains('hụp ít nhất 2 ảnh'));
     expect(repo.current.trip!.stage, TripStage.arrived);
   });
-  test('customer declined pickup photos: a full checklist submits and the trip starts at once (DECISIONS 6.5)', () async {
-    final repo = await atPickup(requirePickupPhotos: false);
-    final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
-    addTearDown(() async {
-      await cubit.close();
-      await repo.close();
-    });
-    for (var i = 0; i < 4; i++) {
-      cubit.check(i, true);
-    }
-
-    expect(cubit.state.ready, isTrue);
-    await cubit.submit();
-    expect(cubit.state.error, isNull);
-    expect(repo.current.trip!.stage, TripStage.inTransit);
-  });
-  test('a photo that is not uploaded yet blocks the submit (DECISIONS 6.5)', () async {
+  test('a photo that is not uploaded yet blocks the submit (DECISIONS 6.3)', () async {
     final repo = await atPickup();
     final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
     addTearDown(() async {
@@ -182,65 +163,28 @@ void main() {
     expect(cubit.state.ready, isFalse);
   });
   test(
-    'rejection retains photos but requires retaking before resubmission',
-    () async {
-      final repo = await atPickup();
-      final cubit = EvidenceCubit(DriverTripActions(repo), TestPhotos());
-      addTearDown(() async {
-        await cubit.close();
-        await repo.close();
-      });
-      for (var slot = 0; slot < 2; slot++) {
-        await cubit.pick(slot, CargoPhotoSource.sample);
-      }
-      for (var i = 0; i < 4; i++) {
-        cubit.check(i, true);
-      }
-      await cubit.submit();
-      await repo.simulate(TripSimulation.customerRejects);
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        cubit.state.items.values.every((item) => item.needsRetake),
-        isTrue,
-      );
-      expect(cubit.state.uploadedCount, 0);
-      await cubit.retry(0);
-      expect(cubit.state.uploadedCount, 0);
-      for (var slot = 0; slot < 2; slot++) {
-        await cubit.pick(slot, CargoPhotoSource.sample);
-      }
-      await cubit.submit();
-      expect(repo.current.trip!.attempts, 2);
-      expect(repo.current.trip!.review, EvidenceReview.pending);
-    },
-  );
-  test(
-    'server caps evidence at five submissions and rejects reused references',
+    'after the photos are sent the trip starts and the evidence is locked (DECISIONS 6.3)',
     () async {
       final repo = await atPickup();
       addTearDown(repo.close);
-      for (var i = 0; i < 5; i++) {
-        final evidence = await uploadBoth(repo);
-        await repo.submitInspection(
+      final evidence = await uploadBoth(repo);
+      await repo.submitInspection(
+        evidence: evidence,
+        checklist: [true, true, true, true],
+        note: '',
+        cashCollected: false,
+      );
+      expect(repo.current.trip!.stage, TripStage.inTransit);
+      expect(repo.current.trip!.editable, isFalse);
+      await expectLater(
+        repo.submitInspection(
           evidence: evidence,
           checklist: [true, true, true, true],
           note: '',
           cashCollected: false,
-        );
-        await repo.simulate(TripSimulation.customerRejects);
-        expect(repo.current.trip!.stage, TripStage.pickedUp);
-        expect(repo.current.trip!.attempts, i + 1);
-        await expectLater(
-          repo.submitInspection(
-            evidence: evidence,
-            checklist: [true, true, true, true],
-            note: '',
-            cashCollected: false,
-          ),
-          throwsA(isA<TripFailure>()),
-        );
-      }
-      expect(repo.current.trip!.editable, isFalse);
+        ),
+        throwsA(isA<TripFailure>()),
+      );
       await expectLater(
         repo.upload(photo(CargoPhotoKind.overall), (_) {}),
         throwsA(isA<TripFailure>()),

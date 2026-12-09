@@ -17,11 +17,6 @@ List<AppNotice> tripNotices(DriverSession? prev, DriverSession next) {
   final before = prev.trip, after = next.trip;
   if (before != null && after != null && before.job.id == after.job.id) {
     final d = data(after.job);
-    if (before.review == EvidenceReview.pending && after.review == EvidenceReview.approved) {
-      out.add(noticeFor('PICKUP_APPROVED', data: d));
-    } else if (before.review == EvidenceReview.pending && after.review == EvidenceReview.rejected) {
-      out.add(noticeFor('PICKUP_REJECTED', data: {...d, 'reason': _sentence(after.reason)}));
-    }
     if (before.stage != TripStage.cancelled && after.stage == TripStage.cancelled) {
       out.add(noticeFor('ORDER_CANCELLED', data: d));
     }
@@ -32,10 +27,4 @@ List<AppNotice> tripNotices(DriverSession? prev, DriverSession next) {
     out.add(noticeFor('ORDER_COMPLETED', data: data(before.job)));
   }
   return out;
-}
-
-String _sentence(String? reason) {
-  final text = (reason ?? '').trim();
-  if (text.isEmpty) return '';
-  return text.endsWith('.') ? text : '$text.';
 }

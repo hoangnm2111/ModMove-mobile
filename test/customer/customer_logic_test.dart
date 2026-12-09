@@ -73,10 +73,6 @@ void main() {
       final o = OrderDetail.fromJson(orderDetailJson(deliveredAt: '2026-11-04T17:00:00Z'));
       expect(OrderRules.complaintDeadline(o), DateTime.utc(2026, 11, 5, 17).toLocal());
     });
-    test('GB-26: duyệt ảnh khi PickedUp + Pending', () {
-      expect(OrderRules.pickupReviewPending(OrderDetail.fromJson(orderDetailJson(status: 'PickedUp', proofStatus: 'Pending'))), isTrue);
-      expect(OrderRules.pickupReviewPending(OrderDetail.fromJson(orderDetailJson(status: 'PickedUp', proofStatus: 'Rejected'))), isFalse);
-    });
     test('khiếu nại đã đóng: không tính khiếu nại mở, có tính đã đóng', () {
       MyRefund r(String source, String status) => MyRefund(id: 1, orderId: 8, sourceType: source, status: status, requestedAmount: 1, approvedAmount: null, decisionReason: null, waitingForYourReply: false, createdAt: DateTime(2026));
       expect(OrderRules.hasClosedComplaint([r('Complaint', 'Rejected')]), isTrue);

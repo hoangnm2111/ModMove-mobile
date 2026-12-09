@@ -15,7 +15,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     this.autoOffer = true,
     this.availabilityGateway,
     bool initialOnline = false,
-    this.requirePickupPhotos = true,
     this.cargoNotes,
     this.cargoPhotoUrls = const [],
   }) : _clock = clock ?? DateTime.now {
@@ -26,9 +25,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     }
   }
   final Duration delay;
-
-  /// DECISIONS 6.5: lựa chọn duyệt ảnh lấy hàng của khách cho các đơn mẫu.
-  final bool requirePickupPhotos;
 
   /// UC-DRV-09, GB-06: ghi chú và ảnh hàng khách gửi lúc đặt đơn, gắn vào các đơn mẫu.
   final String? cargoNotes;
@@ -122,7 +118,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         lengthCm: 120,
         widthCm: 60,
         heightCm: 80,
-        requirePickupPhotos: requirePickupPhotos,
         cargoNotes: cargoNotes,
         cargoPhotoUrls: cargoPhotoUrls,
       ),
@@ -141,7 +136,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         lengthCm: 60,
         widthCm: 40,
         heightCm: 50,
-        requirePickupPhotos: requirePickupPhotos,
         cargoNotes: cargoNotes,
         cargoPhotoUrls: cargoPhotoUrls,
       ),
@@ -391,10 +385,10 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (checklist.length != 4 || checklist.any((item) => !item)) {
       throw const TripFailure('Hoàn tất danh sách kiểm tra.');
     }
-    // GB-11, DECISIONS 6.5: khách chọn duyệt ảnh thì lần nào cũng phải đủ ảnh (cả lần gửi lại sau khi bị từ chối).
+    // GB-11, DECISIONS 6.3: ảnh lấy hàng là bằng chứng bắt buộc, ít nhất 2 ảnh.
     final required = trip.job.requiredPickupPhotos;
     if (evidence.length < required) {
-      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp ít nhất $required ảnh lấy hàng.');
+      throw TripFailure('Chụp ít nhất $required ảnh lấy hàng.');
     }
     final max = AppRules.rules.maxPickupPhotos;
     if (evidence.length > max) throw TripFailure('Tối đa $max ảnh lấy hàng.');
@@ -403,13 +397,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         throw const TripFailure('Ảnh chưa được tải lên cho chuyến này.');
       }
     }
-    if (trip.review == EvidenceReview.rejected &&
-        evidence.any(
-          (photo) =>
-              trip.evidence.any((old) => old.reference == photo.reference),
-        )) {
-      throw const TripFailure('Chụp và tải lại ảnh theo yêu cầu của khách.');
-    }
     if (trip.job.payment == PaymentMethod.cashSender && !trip.job.paid && !cashCollected) {
       throw const TripFailure(
         'Xác nhận đã thu tiền từ người gửi trước khi lấy hàng.',
@@ -417,10 +404,8 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     }
     if (note.length > 500) throw const TripFailure('Ghi chú tối đa 500 ký tự.');
     _trip = trip.copyWith(
-      // Khách không chọn duyệt ảnh: BE cho chuyến chạy ngay
-      stage: trip.job.requirePickupPhotos ? TripStage.pickedUp : TripStage.inTransit,
-      review: trip.job.requirePickupPhotos ? EvidenceReview.pending : EvidenceReview.approved,
-      attempts: trip.attempts + 1,
+      // DECISIONS 6.3: khách không duyệt ảnh, BE cho chuyến chạy ngay
+      stage: TripStage.inTransit,
       submittedAt: now,
       evidence: evidence,
       note: note.trim(),
@@ -650,20 +635,6 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         _failUpload = true;
       case TripSimulation.requestFailure:
         _failRequest = true;
-      case TripSimulation.customerApproves:
-      case TripSimulation.customerRejects:
-        final trip = _requireTrip();
-        if (trip.review != EvidenceReview.pending) {
-          throw const TripFailure('Chưa có ảnh đang chờ khách xác nhận.');
-        }
-        final approved = action == TripSimulation.customerApproves;
-        _trip = trip.copyWith(
-          review: approved ? EvidenceReview.approved : EvidenceReview.rejected,
-          stage: approved ? TripStage.inTransit : TripStage.pickedUp,
-          reason: approved
-              ? null
-              : 'Ảnh chưa rõ dây chằng. Vui lòng chụp lại hàng đã cố định.',
-        );
       case TripSimulation.emptyJobs:
         _jobs.clear();
         _offer = null;

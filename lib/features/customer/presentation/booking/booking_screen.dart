@@ -849,7 +849,6 @@ class _PaymentStep extends StatelessWidget {
             ),
           ),
         ),
-        const PickupPhotoChoice(),
         const _RouteMapCard(),
         SectionCard(
           title: 'Chi phí',
@@ -892,42 +891,6 @@ class _PaymentStep extends StatelessWidget {
   }
 }
 
-/// DECISIONS 6.5: khách chọn có cần tài xế chụp ảnh hàng ở điểm lấy để duyệt trước khi xe chạy (mặc định Có).
-class PickupPhotoChoice extends StatelessWidget {
-  const PickupPhotoChoice({super.key});
-  static const question = 'Bạn có muốn Tài xế chụp ảnh gửi hàng để xác nhận trước khi di chuyển không?';
-
-  @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<BookingCubit>();
-    final value = context.select((BookingCubit c) => c.state.draft.requirePickupPhotos);
-    return SectionCard(
-      title: question,
-      child: RadioGroup<bool>(
-        groupValue: value,
-        onChanged: (v) => cubit.update((x) => x.copyWith(requirePickupPhotos: v ?? true)),
-        child: const Column(
-          children: [
-            RadioListTile<bool>(
-              key: Key('pickup-photos-yes'),
-              contentPadding: EdgeInsets.zero,
-              value: true,
-              title: Text('Có'),
-              subtitle: Text('Tài xế chụp ảnh hàng đã xếp lên xe; bạn duyệt ảnh thì xe mới chạy.'),
-            ),
-            RadioListTile<bool>(
-              key: Key('pickup-photos-no'),
-              contentPadding: EdgeInsets.zero,
-              value: false,
-              title: Text('Không'),
-              subtitle: Text('Bỏ qua bước chụp ảnh; xe chạy ngay sau khi lấy hàng.'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Chính sách bảo hành và hoàn tiền do hệ thống cung cấp.
 Future<void> _showPolicies(BuildContext context) {

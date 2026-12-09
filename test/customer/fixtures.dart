@@ -49,8 +49,6 @@ Map<String, dynamic> orderDetailJson({
       : {
           'pickupPhotoUrls': <String>[],
           'proofStatus': proofStatus,
-          'pickupSubmissionCount': 1,
-          'rejectionReason': null,
           'deliveryPhotoUrl': null,
           'deliveredAt': deliveredAt,
         },

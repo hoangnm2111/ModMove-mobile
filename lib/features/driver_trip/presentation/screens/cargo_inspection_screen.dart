@@ -25,7 +25,7 @@ class CargoInspectionScreen extends StatelessWidget {
       final job = trip.job;
       // Đã thu rồi (VD tài xế trước thu trước khi đổi tài xế, 7.2) thì không bắt thu lại; repository cũng bỏ qua khi đã Paid.
       final needsCash = job.payment == PaymentMethod.cashSender && !job.paid;
-      // GB-11, DECISIONS 6.5: khách chọn lúc đặt đơn có duyệt ảnh lấy hàng hay không.
+      // GB-11, DECISIONS 6.3: ảnh lấy hàng là bằng chứng bắt buộc.
       final requiredPhotos = job.requiredPickupPhotos;
       final maxPhotos = AppRules.rules.maxPickupPhotos;
       // Luôn hiện đủ ô bắt buộc, thêm 1 ô trống sau ảnh cuối cùng cho tới khi đủ tối đa.
@@ -58,14 +58,10 @@ class CargoInspectionScreen extends StatelessWidget {
             if (job.handover)
               Notice(
                 'Nhận bàn giao từ tài xế trước: kiểm tra đủ hàng, tình trạng hàng'
-                '${requiredPhotos > 0 ? ' và chụp lại ảnh hàng để khách duyệt' : ''}. Ghi rõ chênh lệch (nếu có) vào ghi chú.'
+                ' và chụp lại ảnh hàng làm bằng chứng. Ghi rõ chênh lệch (nếu có) vào ghi chú.'
                 '${job.cash && job.paid ? ' Nhận lại tiền mặt tài xế trước đã thu.' : ''}',
                 key: const Key('handover-inspection'),
                 icon: 'truck',
-              ),
-            if (trip.review == EvidenceReview.rejected)
-              TripError(
-                '${trip.reason}\nLần gửi ${trip.attempts}/${AppRules.rules.maxPickupSubmissions}. Chụp lại ít nhất $requiredPhotos ảnh trước khi gửi.',
               ),
             if (state.error != null) TripError(state.error!),
             if (tripState.error != null) TripError(tripState.error!),

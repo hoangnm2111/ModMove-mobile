@@ -52,8 +52,6 @@ Future<void> showTripSimulation(BuildContext context) async {
               TripSimulation.mapRestored: 'Bản đồ: khôi phục',
               TripSimulation.uploadFailure: 'Lần tải ảnh tiếp theo thất bại',
               TripSimulation.requestFailure: 'Yêu cầu tiếp theo lỗi mạng',
-              TripSimulation.customerApproves: 'Khách xác nhận hàng',
-              TripSimulation.customerRejects: 'Khách yêu cầu chụp lại',
               TripSimulation.emptyJobs: 'Không có đơn phù hợp',
               TripSimulation.lowDeposit: 'Tiền cọc còn 100.000đ',
             }.entries.where((e) => (repository as TripSimulator).supported.contains(e.key)).map(

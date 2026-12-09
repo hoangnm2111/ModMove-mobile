@@ -128,32 +128,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await capture(tester, key, 'cargo-inspection');
       await clickTrip(tester, find.byKey(const Key('submit-inspection')));
-      expect(repo.current.trip!.stage, TripStage.pickedUp);
-      expect(find.text('Đang chờ khách xác nhận'), findsOneWidget);
-      await capture(tester, key, 'pickup-waiting');
-      await clickTrip(tester, find.text('Bắt đầu giao hàng'));
-      await tester.pumpAndSettle();
-      expect(repo.current.trip!.stage, TripStage.pickedUp);
-      await tester.runAsync(
-        () => repo.simulate(TripSimulation.customerRejects),
-      );
-      await tester.pumpAndSettle();
-      if (find.text('Chụp lại ảnh').evaluate().isEmpty) {
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('photo-0')),
-          150,
-          scrollable: find.byType(Scrollable).last,
-        );
-      }
-      expect(find.text('Chụp lại ảnh'), findsNWidgets(2));
-      for (var slot = 0; slot < 2; slot++) {
-        await chooseCargo(tester, slot);
-      }
-      await clickTrip(tester, find.byKey(const Key('submit-inspection')));
-      expect(repo.current.trip!.attempts, 2);
-      await tester.runAsync(
-        () => repo.simulate(TripSimulation.customerApproves),
-      );
+      // DECISIONS 6.3: gửi ảnh xong là chạy luôn, không chờ khách duyệt.
       await tester.pumpAndSettle();
       expect(repo.current.trip!.stage, TripStage.inTransit);
       expect(find.text('Đang giao hàng'), findsOneWidget);

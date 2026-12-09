@@ -32,13 +32,6 @@ abstract final class OrderRules {
   static bool canReportIncident(OrderDetail o) =>
       [OrderStatus.arrived, OrderStatus.pickedUp, OrderStatus.inTransit].contains(o.status);
 
-  /// GB-26: duyệt ảnh lấy hàng khi PickedUp và ảnh đang chờ duyệt.
-  static bool pickupReviewPending(OrderDetail o) =>
-      o.status == OrderStatus.pickedUp && o.proof?.proofStatus == 'Pending';
-
-  /// Tài xế đang có sự cố mở: BE từ chối duyệt ảnh lấy hàng (INCIDENT_PENDING); từ chối ảnh thì vẫn được.
-  static bool canApprovePickup(OrderDetail o) => o.pendingDriverIncidentId == null;
-
   static DateTime? reachedAt(OrderDetail o, String status) {
     for (final h in o.history.reversed) {
       if (h.toStatus == status) return h.changedAt;

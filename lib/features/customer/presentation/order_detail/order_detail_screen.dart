@@ -289,8 +289,6 @@ class _DetailViewState extends State<_DetailView> with WidgetsBindingObserver {
                           _sheet(CancelOrderSheet(api: cubit.api, order: o)),
                       onIncident: () =>
                           _sheet(IncidentSheet(api: cubit.api, order: o)),
-                      onRejectPickup: () =>
-                          _sheet(RejectPickupSheet(api: cubit.api, order: o)),
                       onComplaint: () =>
                           _sheet(ComplaintSheet(api: cubit.api, order: o)),
                       onRate: () =>
@@ -434,7 +432,6 @@ class _NextAction extends StatefulWidget {
     required this.onPay,
     required this.onCancel,
     required this.onIncident,
-    required this.onRejectPickup,
     required this.onComplaint,
     required this.onRate,
     required this.onDone,
@@ -447,7 +444,6 @@ class _NextAction extends StatefulWidget {
   final VoidCallback onPay,
       onCancel,
       onIncident,
-      onRejectPickup,
       onComplaint,
       onRate;
   final Future<void> Function() onDone;
@@ -594,50 +590,11 @@ class _NextActionState extends State<_NextAction> {
           AppColors.secondary,
           'navigation',
           'Tài xế đã đến điểm lấy',
-          // DECISIONS 6.5: theo lựa chọn của khách lúc đặt đơn
-          o.requirePickupPhotos
-              ? 'Tài xế đang kiểm hàng và chụp ảnh lấy hàng để bạn duyệt; bạn đồng ý thì xe mới chạy. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.'
-              : 'Tài xế đang kiểm hàng. Bạn đã chọn không cần ảnh lấy hàng nên xe chạy ngay sau khi lấy hàng. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
+          // DECISIONS 6.3: ảnh lấy hàng là bằng chứng của tài xế, khách không duyệt
+          'Tài xế đang kiểm hàng và chụp ảnh lấy hàng làm bằng chứng, xong là xe chạy ngay. Từ bước này không tự huỷ được; có vấn đề hãy báo sự cố.',
           [incident],
         );
-      case OrderStatus.pickedUp:
-        if (OrderRules.pickupReviewPending(o)) {
-          return _box(
-            AppColors.amberBg,
-            AppColors.amber,
-            'clipboard-check',
-            'Duyệt ảnh lấy hàng lần ${o.proof?.submissionCount ?? 1}/5',
-            OrderRules.canApprovePickup(o)
-                ? 'Kiểm tra ảnh tài xế vừa chụp bên dưới. Chuyến chỉ bắt đầu sau khi bạn duyệt.'
-                : 'Chưa duyệt được khi tài xế đang có sự cố. Bạn vẫn có thể từ chối để tài xế chụp lại.',
-            [
-              FilledButton(
-                key: const Key('approve-pickup'),
-                onPressed: _busy || !OrderRules.canApprovePickup(o)
-                    ? null
-                    : () => _run(
-                        () => api.reviewPickup(o.id, approve: true),
-                        'Đã duyệt ảnh. Tài xế bắt đầu vận chuyển.',
-                      ),
-                child: const Text('Duyệt, cho xuất phát'),
-              ),
-              OutlinedButton(
-                onPressed: widget.onRejectPickup,
-                child: const Text('Từ chối, chụp lại'),
-              ),
-            ],
-          );
-        }
-        return _box(
-          AppColors.pale,
-          AppColors.secondary,
-          'camera',
-          'Chờ tài xế gửi lại ảnh lấy hàng',
-          o.proof?.rejectionReason != null
-              ? 'Bạn đã từ chối: “${o.proof!.rejectionReason}”.'
-              : 'Tài xế sẽ gửi ảnh để bạn duyệt.',
-          [incident],
-        );
+      case OrderStatus.pickedUp: // đã bỏ bước duyệt (DECISIONS 6.3): đơn cũ chỉ ở đây tức thời
       case OrderStatus.inTransit:
         if (widget.dropoffArrivedAt case final arrivedAt?) {
           final payCash =
@@ -901,30 +858,20 @@ class _ProofCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SectionCard(
     title: 'Ảnh lấy hàng & giao hàng',
-    // DECISIONS 6.5: không có ảnh thì không có gì để duyệt, ẩn nhãn trạng thái ảnh.
     trailing: p.pickupPhotoUrls.isEmpty ? null : Pill(toneOf(proofStatusTone, p.proofStatus)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // DECISIONS 6.5: tài xế có thể không chụp ảnh lấy hàng.
         if (p.pickupPhotoUrls.isEmpty)
           Text('Tài xế không chụp ảnh lấy hàng.', style: appText(size: 12.5, color: AppColors.secondary))
         else ...[
           Text(
-            'Ảnh lấy hàng lần ${p.submissionCount}/5',
+            'Ảnh lấy hàng',
             style: appText(size: 12.5, weight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           PhotoStrip(p.pickupPhotoUrls),
         ],
-        if (p.rejectionReason != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'Lý do từ chối gần nhất: ${p.rejectionReason}',
-              style: appText(size: 12, color: AppColors.red),
-            ),
-          ),
         const SizedBox(height: 12),
         Text(
           'Ảnh giao hàng',
@@ -1046,7 +993,6 @@ class _RouteCargoCard extends StatelessWidget {
           '${o.cargo.quantity} kiện • ${plainNumber(o.cargo.weightKg)} kg',
         ),
         KvRow('Kích thước lớn nhất', dimensions(o.cargo.lengthCm, o.cargo.widthCm, o.cargo.heightCm)),
-        KvRow('Ảnh lấy hàng', o.requirePickupPhotos ? 'Tài xế chụp, bạn duyệt trước khi xe chạy' : 'Không cần tài xế chụp'),
         if (o.cargo.specialNotes != null)
           KvRow('Ghi chú', o.cargo.specialNotes!),
         const SizedBox(height: 6),

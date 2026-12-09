@@ -11,7 +11,6 @@ class PlatformRules {
     required this.maxOrderNoteLength,
     required this.minPickupPhotos,
     required this.maxPickupPhotos,
-    required this.maxPickupSubmissions,
     required this.maxEvidencePhotos,
     required this.matchingTimeoutMinutes,
     required this.unpaidPaymentMinutes,
@@ -28,7 +27,7 @@ class PlatformRules {
   });
 
   final int maxCargoPhotos, maxPhotoSizeMb, maxOrderNoteLength;
-  final int minPickupPhotos, maxPickupPhotos, maxPickupSubmissions, maxEvidencePhotos;
+  final int minPickupPhotos, maxPickupPhotos, maxEvidencePhotos;
   final int matchingTimeoutMinutes, unpaidPaymentMinutes, payOsCodeMinutes;
   final int complaintWindowHours, ratingWindowHours, autoCompleteHours;
   final int arrivalRadiusMeters;
@@ -40,9 +39,8 @@ class PlatformRules {
     maxCargoPhotos: 5,
     maxPhotoSizeMb: 5,
     maxOrderNoteLength: 500,
-    minPickupPhotos: 2, // GB-11: khi khách chọn duyệt ảnh lấy hàng (DECISIONS 6.5)
+    minPickupPhotos: 2, // GB-11, DECISIONS 6.3: ảnh lấy hàng bắt buộc
     maxPickupPhotos: 5,
-    maxPickupSubmissions: 5,
     maxEvidencePhotos: 5,
     matchingTimeoutMinutes: 1440,
     unpaidPaymentMinutes: 30,
@@ -67,7 +65,6 @@ class PlatformRules {
       maxOrderNoteLength: i('maxOrderNoteLength', f.maxOrderNoteLength),
       minPickupPhotos: i('minPickupPhotos', f.minPickupPhotos),
       maxPickupPhotos: i('maxPickupPhotos', f.maxPickupPhotos),
-      maxPickupSubmissions: i('maxPickupSubmissions', f.maxPickupSubmissions),
       maxEvidencePhotos: i('maxEvidencePhotos', f.maxEvidencePhotos),
       matchingTimeoutMinutes: i('matchingTimeoutMinutes', f.matchingTimeoutMinutes),
       unpaidPaymentMinutes: i('unpaidPaymentMinutes', f.unpaidPaymentMinutes),

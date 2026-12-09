@@ -730,10 +730,10 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     if (!trip.editable) {
       throw const TripFailure('Không thể gửi ảnh ở trạng thái hiện tại.');
     }
-    // GB-11, DECISIONS 6.5: khách chọn duyệt ảnh thì lần nào cũng phải đủ ảnh (cả lần gửi lại sau khi bị từ chối).
+    // GB-11, DECISIONS 6.3: ảnh lấy hàng là bằng chứng bắt buộc, ít nhất 2 ảnh.
     final required = trip.job.requiredPickupPhotos;
     if (evidence.length < required) {
-      throw TripFailure('Khách yêu cầu kiểm tra hàng: chụp ít nhất $required ảnh lấy hàng.');
+      throw TripFailure('Chụp ít nhất $required ảnh lấy hàng.');
     }
     final max = AppRules.rules.maxPickupPhotos;
     if (evidence.length > max) throw TripFailure('Tối đa $max ảnh lấy hàng.');
@@ -908,9 +908,6 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       lengthCm: _num(cargo['cargoLengthCm'] ?? cargo['lengthCm'] ?? fallback?.lengthCm).round(),
       widthCm: _num(cargo['cargoWidthCm'] ?? cargo['widthCm'] ?? fallback?.widthCm).round(),
       heightCm: _num(cargo['cargoHeightCm'] ?? cargo['heightCm'] ?? fallback?.heightCm).round(),
-      requirePickupPhotos: j['requirePickupPhotos'] is bool
-          ? j['requirePickupPhotos'] as bool
-          : fallback?.requirePickupPhotos ?? true,
       fare: _money(j['totalFee']),
       commission: _money(j['commissionAmount']),
       payment: _payment(j),
@@ -987,7 +984,6 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       lengthCm: _num(cargo['lengthCm']).round(),
       widthCm: _num(cargo['widthCm']).round(),
       heightCm: _num(cargo['heightCm']).round(),
-      requirePickupPhotos: j['requirePickupPhotos'] != false, // BE cũ không trả: theo luật gốc GB-11
       fare: _money(j['totalFee']),
       commission: _money(j['commissionAmount']),
       payment: _payment(j),
@@ -999,32 +995,18 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
     );
 
     final status = j['orderStatus'] as String?;
-    final proofStatus = proof?['proofStatus'] as String?;
     final stage = switch (status) {
       'Arrived' => TripStage.arrived,
-      'PickedUp' => TripStage.pickedUp,
-      'InTransit' => TripStage.inTransit,
+      // PickedUp chỉ còn ở đơn cũ và tức thời (DECISIONS 6.3): coi như đang vận chuyển.
+      'PickedUp' || 'InTransit' => TripStage.inTransit,
       'Cancelled' => TripStage.cancelled,
       _ => TripStage.accepted,
-    };
-    final review = switch (status) {
-      'InTransit' => EvidenceReview.approved,
-      'PickedUp' =>
-        proofStatus == 'Rejected'
-            ? EvidenceReview.rejected
-            : EvidenceReview.pending,
-      _ => EvidenceReview.none,
     };
     final urls = ((proof?['pickupPhotoUrls'] as List?) ?? const [])
         .cast<String>();
     return ActiveTrip(
       job: job,
       stage: stage,
-      review: review,
-      attempts: (proof?['pickupSubmissionCount'] as num?)?.toInt() ?? 0,
-      reason: review == EvidenceReview.rejected
-          ? (proof?['rejectionReason'] as String?)
-          : null,
       arrivedAt: when('Arrived'),
       submittedAt: when('PickedUp'),
       cashCollected: job.paid && job.cash,

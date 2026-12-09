@@ -15,7 +15,6 @@ const Map<String, NoticeEntry> noticeCatalog = {
   'ORDER_ACCEPTED': (kind: NoticeKind.info, title: 'Đơn đã có tài xế', body: 'Tài xế đã nhận đơn {orderCode} và đang đến điểm lấy hàng.', target: _o),
   'DRIVER_ARRIVED': (kind: NoticeKind.info, title: 'Tài xế đã đến', body: 'Tài xế đã đến điểm lấy hàng của đơn {orderCode}.', target: _o),
   'DRIVER_ARRIVED_DROPOFF': (kind: NoticeKind.info, title: 'Tài xế đã đến điểm giao', body: 'Tài xế đã đến điểm giao hàng của đơn {orderCode}.', target: _o),
-  'PICKUP_PHOTOS_TO_REVIEW': (kind: NoticeKind.warning, title: 'Ảnh lấy hàng chờ duyệt', body: 'Ảnh kiểm hàng của đơn {orderCode} đã sẵn sàng. Vui lòng duyệt trước khi xe khởi hành.', target: _o),
   'ORDER_DELIVERED': (kind: NoticeKind.success, title: 'Đơn đã giao', body: 'Đơn {orderCode} đã được giao. Xác nhận nhận hàng hoặc khiếu nại trong {complaintHours} giờ.', target: _o),
   'ORDER_COMPLETED': (kind: NoticeKind.success, title: 'Đơn đã hoàn thành', body: 'Đơn {orderCode} đã hoàn thành.', target: _o),
   'ORDER_CANCELLED': (kind: NoticeKind.error, title: 'Đơn đã bị hủy', body: 'Đơn {orderCode} đã bị hủy.', target: _o),
@@ -39,8 +38,6 @@ const Map<String, NoticeEntry> noticeCatalog = {
 
   // ---- BE gửi cho tài xế
   'NEW_MATCHING_ORDER': (kind: NoticeKind.info, title: 'Có đơn mới gần bạn', body: 'Đơn {orderCode} đang chờ nhận.', target: NoticeTarget.driverJob),
-  'PICKUP_APPROVED': (kind: NoticeKind.success, title: 'Khách đã duyệt ảnh lấy hàng', body: 'Đơn {orderCode}: bạn có thể bắt đầu giao hàng.', target: NoticeTarget.driverTrip),
-  'PICKUP_REJECTED': (kind: NoticeKind.warning, title: 'Khách từ chối ảnh lấy hàng', body: 'Đơn {orderCode}: {reason} Hãy chụp lại và gửi ảnh mới.', target: NoticeTarget.driverTrip),
   'INCIDENT_DECIDED': (kind: NoticeKind.info, title: 'Sự cố đã có kết quả', body: 'Điều phối viên đã quyết định sự cố của đơn {orderCode}.', target: NoticeTarget.driverTrip),
   'RATING_RECEIVED': (kind: NoticeKind.info, title: 'Bạn có đánh giá mới', body: 'Khách hàng vừa đánh giá chuyến của bạn.', target: NoticeTarget.driverProfile),
   'DRIVER_APPLICATION_APPROVED': (

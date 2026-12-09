@@ -274,47 +274,6 @@ class _CancelOrderSheetState extends State<CancelOrderSheet> {
   }
 }
 
-/* ------------------------------------------------------------ Từ chối ảnh lấy hàng (UC-CUS-12) */
-class RejectPickupSheet extends StatefulWidget {
-  const RejectPickupSheet({super.key, required this.api, required this.order});
-  final CustomerApi api;
-  final OrderDetail order;
-  @override
-  State<RejectPickupSheet> createState() => _RejectPickupSheetState();
-}
-
-class _RejectPickupSheetState extends State<RejectPickupSheet> {
-  final _reason = TextEditingController();
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _Form(
-    title: 'Từ chối ảnh lấy hàng',
-    submitLabel: 'Gửi từ chối',
-    onSubmit: () async {
-      if (_reason.text.trim().isEmpty) {
-        showSnack(context, 'Nêu lý do để tài xế chụp lại.', error: true);
-        return false;
-      }
-      return runAction(context, () => widget.api.reviewPickup(widget.order.id, approve: false, reason: _reason.text.trim()), success: 'Đã từ chối ảnh. Tài xế sẽ chụp lại.');
-    },
-    children: [
-      Notice('Lần gửi ảnh thứ ${widget.order.proof?.submissionCount ?? 1}/5.', icon: 'warning', peach: true),
-      _gap(),
-      TextField(
-        controller: _reason,
-        maxLines: 3,
-        maxLength: 500,
-        decoration: const InputDecoration(labelText: 'Lý do từ chối'),
-      ),
-    ],
-  );
-}
-
 /* ------------------------------------------------------------ Khiếu nại (UC-CUS-21/22) */
 class ComplaintSheet extends StatefulWidget {
   const ComplaintSheet({super.key, required this.api, required this.order});

@@ -45,17 +45,11 @@ Future<void> _show(WidgetTester tester, Map<String, dynamic> order) async {
 }
 
 void main() {
-  group('tài xế đến điểm lấy: lời nhắc theo lựa chọn ảnh của khách (DECISIONS 6.5)', () {
-    testWidgets('khách chọn Có: tài xế chụp ảnh để khách duyệt', (tester) async {
+  group('tài xế đến điểm lấy (DECISIONS 6.3)', () {
+    testWidgets('báo tài xế chụp ảnh làm bằng chứng, khách không duyệt', (tester) async {
       await _show(tester, orderDetailJson(status: 'Arrived'));
-      expect(find.textContaining('chụp ảnh lấy hàng để bạn duyệt'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('khách chọn Không: xe chạy ngay sau khi lấy hàng', (tester) async {
-      await _show(tester, {...orderDetailJson(status: 'Arrived'), 'requirePickupPhotos': false});
-      expect(find.textContaining('không cần ảnh lấy hàng nên xe chạy ngay'), findsOneWidget);
-      expect(find.text('Không cần tài xế chụp'), findsOneWidget);
+      expect(find.textContaining('chụp ảnh lấy hàng làm bằng chứng'), findsOneWidget);
+      expect(find.textContaining('Duyệt'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
   });

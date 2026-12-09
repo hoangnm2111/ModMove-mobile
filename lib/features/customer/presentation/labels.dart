@@ -63,9 +63,9 @@ const refundStatusTone = <String, Tone>{
   'Withdrawn': Tone('Đã rút', _slate, _slateBg),
 };
 const proofStatusTone = <String, Tone>{
-  'Pending': Tone('Chờ bạn duyệt', AppColors.amber, AppColors.amberBg),
-  'Verified': Tone('Đã duyệt', AppColors.green, AppColors.greenBg),
-  'Rejected': Tone('Đã từ chối', AppColors.red, AppColors.redBg),
+  'Pending': Tone('Chưa ghi nhận', AppColors.amber, AppColors.amberBg),
+  'Verified': Tone('Đã ghi nhận', AppColors.green, AppColors.greenBg),
+  'Rejected': Tone('Khách từ chối (đơn cũ)', AppColors.red, AppColors.redBg),
 };
 const changedByLabel = {'Customer': 'Khách hàng', 'Driver': 'Tài xế', 'Dispatcher': 'Điều phối viên', 'Administrator': 'Quản trị viên', 'System': 'Hệ thống'};
 
