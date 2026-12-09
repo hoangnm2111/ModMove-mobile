@@ -116,7 +116,7 @@ class _DeliveryScreenState extends State<DeliveryScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 3 = đang giao; 5 = đã báo đến điểm giao, chỉ còn hoàn tất.
-              PickupStepper(trip.dropoffNotified ? 5 : 3),
+              PickupStepper(trip.dropoffNotified ? 3 : 2),
               IncidentBanner(trip),
               RouteCard(job),
               const SizedBox(height: 12),

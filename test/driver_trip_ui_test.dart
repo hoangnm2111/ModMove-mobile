@@ -132,7 +132,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.current.trip!.stage, TripStage.inTransit);
       expect(find.text('Đang giao hàng'), findsOneWidget);
-      // Tiến trình đủ 6 bước; chưa báo đến điểm giao thì bước hiện tại là "Đang giao".
+      // Tiến trình đủ 5 bước; chưa báo đến điểm giao thì bước hiện tại là "Đang giao".
       for (final label in PickupStepper.labels) {
         expect(find.text(label), findsWidgets);
       }

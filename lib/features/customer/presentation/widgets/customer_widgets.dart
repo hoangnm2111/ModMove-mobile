@@ -193,7 +193,8 @@ class PhotoStrip extends StatelessWidget {
               builder: (_) => Dialog(
                 insetPadding: const EdgeInsets.all(12),
                 child: InteractiveViewer(
-                  child: Image.network(u, fit: BoxFit.contain),
+                  // gaplessPlayback: BE cấp lại link ký mới mỗi lần tải đơn, giữ ảnh cũ tới khi ảnh mới sẵn sàng (không chớp trắng).
+                  child: Image.network(u, fit: BoxFit.contain, gaplessPlayback: true),
                 ),
               ),
             ),
@@ -204,6 +205,9 @@ class PhotoStrip extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                // Ảnh chụp từ máy ảnh rất lớn: giải mã đúng cỡ ô nhỏ để không bị đẩy khỏi bộ nhớ đệm rồi tải lại trắng.
+                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+                gaplessPlayback: true,
                 errorBuilder: (_, _, _) => Container(
                   width: size,
                   height: size,
@@ -381,6 +385,8 @@ class _PhotoPickerState extends State<PhotoPicker> {
                     width: 72,
                     height: 72,
                     fit: BoxFit.cover,
+                    cacheWidth: (72 * MediaQuery.devicePixelRatioOf(context)).round(),
+                    gaplessPlayback: true,
                   ),
                 ),
                 Positioned(

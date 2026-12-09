@@ -199,13 +199,13 @@ class TripError extends StatelessWidget {
   );
 }
 
-/// Tiến trình cả chuyến: lấy hàng (0–2), đang giao (3), đã đến điểm giao (4), hoàn tất (5).
+/// Tiến trình cả chuyến: lấy hàng (0–1), đang giao (2), đã đến điểm giao (3), hoàn tất (4).
 /// [step] là bước hiện tại (0-based): các bước trước đó hiện dấu tích.
 class PickupStepper extends StatelessWidget {
   const PickupStepper(this.step, {super.key});
   final int step;
 
-  static const labels = ['Đến điểm lấy', 'Kiểm tra hàng', 'Khách xác nhận', 'Đang giao', 'Đến điểm giao', 'Hoàn tất'];
+  static const labels = ['Đến điểm lấy', 'Kiểm tra hàng', 'Đang giao', 'Đến điểm giao', 'Hoàn tất'];
 
   @override
   Widget build(BuildContext context) => Padding(
