@@ -1,5 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:modmove_mobile/core/network/api_client.dart';
+import 'package:modmove_mobile/core/session/session_store.dart';
+import 'package:modmove_mobile/features/customer/data/customer_api.dart';
+import 'package:modmove_mobile/features/customer/presentation/orders/orders_screen.dart';
 import 'package:modmove_mobile/core/widgets/rating_overview_card.dart';
 import 'package:modmove_mobile/core/format/formatters.dart';
 import 'package:modmove_mobile/features/customer/domain/entities/customer_models.dart';
@@ -164,4 +172,43 @@ void main() {
     });
   });
 
+  group('bộ lọc "Đơn hàng của tôi" (SRS 1.7)', () {
+    late Map<String, String> last;
+    late OrdersCubit cubit;
+    setUp(() {
+      last = {};
+      final client = MockClient((req) async {
+        last = req.url.queryParameters;
+        return http.Response(jsonEncode(paged([])), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      });
+      final api = ApiClient(
+        sessions: MemorySessionStore(
+          const Session(accessToken: 'a', refreshToken: 'r', userId: 3, fullName: 'Khách', role: 'Customer'),
+        ),
+        baseUrl: 'http://api',
+        client: client,
+      );
+      cubit = OrdersCubit(CustomerApi(api));
+    });
+    tearDown(() => cubit.close());
+
+    test('lọc đơn gửi đúng tham số cho BE, xoá lọc thì bỏ hết', () async {
+      await cubit.load(
+        filters: OrderFilters(status: 'InTransit', from: DateTime(2026, 12, 1), to: DateTime(2026, 12, 9), receiverPhone: '090 123 4567'),
+      );
+      expect(last, containsPair('status', 'InTransit'));
+      expect(last, containsPair('fromDate', '2026-12-01'));
+      expect(last, containsPair('toDate', '2026-12-09'));
+      expect(last, containsPair('receiverPhone', '0901234567'));
+      expect(cubit.state.filters.count, 3);
+      await cubit.load(view: 'History');
+      expect(last, containsPair('view', 'History'));
+      expect(last, containsPair('status', 'InTransit')); // đổi tab vẫn giữ bộ lọc
+      await cubit.clearFilters();
+      for (final k in ['status', 'fromDate', 'toDate', 'receiverPhone']) {
+        expect(last.containsKey(k), isFalse, reason: k);
+      }
+      expect(cubit.state.filters.isEmpty, isTrue);
+    });
+  });
 }

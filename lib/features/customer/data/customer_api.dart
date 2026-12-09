@@ -69,8 +69,33 @@ class CustomerApi {
     return (id: (j['orderId'] as num).toInt(), code: j['orderCode'] as String, total: (j['totalFee'] as num).toDouble());
   }
 
-  Future<Paged<OrderSummary>> orders({int page = 1, int pageSize = 15, String view = 'All', String? search, String? status}) async =>
-      Paged.fromJson(await _api.get('/customer/Orders', query: {'page': page, 'pageSize': pageSize, 'view': view, 'search': search, 'status': status}) as Map<String, dynamic>, OrderSummary.fromJson);
+  /// SRS 1.7: [fromDate]/[toDate] dạng `yyyy-MM-dd` (BE nhận DateOnly theo ngày Việt Nam); tham số null/rỗng thì không gửi.
+  Future<Paged<OrderSummary>> orders({
+    int page = 1,
+    int pageSize = 15,
+    String view = 'All',
+    String? search,
+    String? status,
+    String? fromDate,
+    String? toDate,
+    String? receiverPhone,
+  }) async => Paged.fromJson(
+    await _api.get(
+          '/customer/Orders',
+          query: {
+            'page': page,
+            'pageSize': pageSize,
+            'view': view,
+            'search': search,
+            'status': status,
+            'fromDate': fromDate,
+            'toDate': toDate,
+            'receiverPhone': receiverPhone,
+          },
+        )
+        as Map<String, dynamic>,
+    OrderSummary.fromJson,
+  );
 
   Future<OrderDetail> order(int id) async => OrderDetail.fromJson(await _api.get('/customer/Orders/$id') as Map<String, dynamic>);
   Future<OrderTracking> tracking(int id) async => OrderTracking.fromJson(await _api.get('/customer/Orders/$id/tracking') as Map<String, dynamic>);
