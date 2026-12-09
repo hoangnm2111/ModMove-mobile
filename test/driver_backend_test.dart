@@ -671,6 +671,57 @@ void main() {
     expect(job.requiredPickupPhotos, 0);
   });
 
+  Future<ApiDriverTripRepository> acceptedTrip(({DriverApi api, FakeBackend backend}) env) async {
+    final repository = ApiDriverTripRepository(
+      api: env.api,
+      location: _FixedLocation(),
+      access: const DriverAccess(approved: true, active: true),
+      pollInterval: const Duration(hours: 1),
+    );
+    addTearDown(repository.close);
+    repository.onSessionChanged(isDriver: true);
+    await repository.refresh();
+    await repository.openOffer('7');
+    return repository;
+  }
+
+  test('tài xế thấy ghi chú hàng của khách ở đơn gần và trong chuyến (UC-DRV-09)', () async {
+    final env = _setup();
+    env.backend.matchingExtra = {'specialNotes': 'Tủ gỗ • Dễ vỡ, xếp nhẹ'};
+    env.backend.tripExtra = {'cargo': {'quantity': 1, 'weightKg': 80.0, 'specialNotes': 'Tủ gỗ • Dễ vỡ, xếp nhẹ'}};
+    final repository = await acceptedTrip(env);
+    expect(repository.current.offer!.job.cargoNotes, 'Tủ gỗ • Dễ vỡ, xếp nhẹ');
+    await repository.acceptOffer('7');
+    expect(repository.current.trip!.job.cargoNotes, 'Tủ gỗ • Dễ vỡ, xếp nhẹ');
+  });
+
+  test('đơn không có ghi chú hàng: cargoNotes null', () async {
+    final env = _setup();
+    env.backend.matchingExtra = {'specialNotes': '  '};
+    final repository = await acceptedTrip(env);
+    expect(repository.current.offer!.job.cargoNotes, isNull);
+    await repository.acceptOffer('7');
+    expect(repository.current.trip!.job.cargoNotes, isNull);
+  });
+
+  test('tài xế thấy ảnh hàng khách chụp lúc đặt đơn (GB-06)', () async {
+    final env = _setup();
+    env.backend.matchingExtra = {'cargoPhotoUrls': ['https://x/c1.jpg', 'https://x/c2.jpg']};
+    env.backend.tripExtra = {'cargo': {'quantity': 1, 'weightKg': 80.0, 'photoUrls': ['https://x/c1.jpg']}};
+    final repository = await acceptedTrip(env);
+    expect(repository.current.offer!.job.cargoPhotoUrls, ['https://x/c1.jpg', 'https://x/c2.jpg']);
+    await repository.acceptOffer('7');
+    expect(repository.current.trip!.job.cargoPhotoUrls, ['https://x/c1.jpg']);
+  });
+
+  test('đơn không có ảnh hàng: cargoPhotoUrls rỗng', () async {
+    final env = _setup();
+    final repository = await acceptedTrip(env);
+    expect(repository.current.offer!.job.cargoPhotoUrls, isEmpty);
+    await repository.acceptOffer('7');
+    expect(repository.current.trip!.job.cargoPhotoUrls, isEmpty);
+  });
+
   test('khách đã từ chối ảnh thì lần gửi lại cũng phải đủ ảnh, không gọi BE (DECISIONS 6.3, 6.5)', () async {
     final env = _setup();
     final repository = ApiDriverTripRepository(

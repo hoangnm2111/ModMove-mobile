@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../customer/presentation/widgets/customer_widgets.dart'
+    show PhotoStrip;
 import '../../domain/entities/trip_models.dart';
 import '../../domain/repositories/driver_trip_repository.dart';
 import '../bloc/job_offer_bloc.dart';
@@ -125,12 +127,26 @@ class JobDetailsScreen extends StatelessWidget {
                           key: const Key('job-pickup-photos'),
                           style: appText(size: 12, color: AppColors.muted),
                         ),
-                        if (job.fragile) ...[
+                        if (job.cargoNotes != null) ...[
                           const SizedBox(height: 10),
-                          const Notice(
-                            'Hàng dễ vỡ, vui lòng xếp nhẹ.',
+                          Notice(
+                            'Ghi chú hàng: ${job.cargoNotes}',
+                            key: const Key('job-cargo-notes'),
                             icon: 'warning',
                             peach: true,
+                          ),
+                        ],
+                        if (job.cargoPhotoUrls.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'Ảnh hàng khách chụp',
+                            style: appText(size: 12, weight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 6),
+                          PhotoStrip(
+                            job.cargoPhotoUrls,
+                            size: 64,
+                            key: const Key('job-cargo-photos'),
                           ),
                         ],
                       ],

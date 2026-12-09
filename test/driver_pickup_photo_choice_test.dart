@@ -10,11 +10,22 @@ import 'driver_trip_ui_test.dart' show AssetCargoPhotos, clickTrip;
 
 /// DECISIONS 6.5: khách chọn lúc đặt đơn có cần tài xế chụp ảnh hàng để duyệt hay không;
 /// màn hình tài xế hiện đúng loại hàng và kích thước khách khai (không còn chữ viết cứng).
-Future<MockDriverTripRepository> _toInspection(WidgetTester tester, {required bool requirePickupPhotos}) async {
+Future<MockDriverTripRepository> _toInspection(
+  WidgetTester tester, {
+  required bool requirePickupPhotos,
+  String? cargoNotes,
+  List<String> cargoPhotoUrls = const [],
+}) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final repo = MockDriverTripRepository(delay: Duration.zero, autoOffer: false, requirePickupPhotos: requirePickupPhotos);
+  final repo = MockDriverTripRepository(
+    delay: Duration.zero,
+    autoOffer: false,
+    requirePickupPhotos: requirePickupPhotos,
+    cargoNotes: cargoNotes,
+    cargoPhotoUrls: cargoPhotoUrls,
+  );
   await tester.runAsync(() => repo.setOnline(true));
   await tester.pumpWidget(ModMoveApp(screen: 'driver-home', tripRepository: repo, cargoPhotos: AssetCargoPhotos()));
   await tester.pumpAndSettle();
@@ -71,6 +82,36 @@ void main() {
     await clickTrip(tester, find.byKey(const Key('submit-inspection')));
     expect(repo.current.trip!.stage, TripStage.inTransit);
     expect(find.text('Đang chờ khách xác nhận'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('màn kiểm tra hàng hiện ghi chú và ảnh hàng khách gửi (UC-DRV-09, GB-06)', (tester) async {
+    final repo = await _toInspection(
+      tester,
+      requirePickupPhotos: true,
+      cargoNotes: 'Dễ vỡ, xếp nhẹ',
+      cargoPhotoUrls: const ['https://x/c1.jpg', 'https://x/c2.jpg'],
+    );
+    addTearDown(repo.close);
+    // Các lần bấm danh sách kiểm tra đã cuộn màn xuống; cuộn lại lên đầu để thấy thẻ hàng.
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inspection-cargo-notes')), findsOneWidget);
+    expect(find.text('Dễ vỡ, xếp nhẹ'), findsOneWidget);
+    expect(find.byKey(const Key('inspection-cargo-photos')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('đơn không có ghi chú, không có ảnh hàng: không hiện khối trống', (tester) async {
+    final repo = await _toInspection(tester, requirePickupPhotos: true);
+    addTearDown(repo.close);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inspection-cargo-type')), findsOneWidget);
+    expect(find.byKey(const Key('inspection-cargo-notes')), findsNothing);
+    expect(find.byKey(const Key('inspection-cargo-photos')), findsNothing);
+    expect(find.textContaining('null'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

@@ -16,6 +16,8 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
     this.availabilityGateway,
     bool initialOnline = false,
     this.requirePickupPhotos = true,
+    this.cargoNotes,
+    this.cargoPhotoUrls = const [],
   }) : _clock = clock ?? DateTime.now {
     _seed();
     if (initialOnline && _access.eligible) {
@@ -27,6 +29,10 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
 
   /// DECISIONS 6.5: lựa chọn duyệt ảnh lấy hàng của khách cho các đơn mẫu.
   final bool requirePickupPhotos;
+
+  /// UC-DRV-09, GB-06: ghi chú và ảnh hàng khách gửi lúc đặt đơn, gắn vào các đơn mẫu.
+  final String? cargoNotes;
+  final List<String> cargoPhotoUrls;
   final DateTime Function() _clock;
   final bool autoOffer;
   final Future<bool> Function(bool)? availabilityGateway;
@@ -117,6 +123,8 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         widthCm: 60,
         heightCm: 80,
         requirePickupPhotos: requirePickupPhotos,
+        cargoNotes: cargoNotes,
+        cargoPhotoUrls: cargoPhotoUrls,
       ),
       DeliveryJob(
         id: 'MM271026015-$_generation',
@@ -134,6 +142,8 @@ class MockDriverTripRepository implements DriverTripRepository, TripSimulator {
         widthCm: 40,
         heightCm: 50,
         requirePickupPhotos: requirePickupPhotos,
+        cargoNotes: cargoNotes,
+        cargoPhotoUrls: cargoPhotoUrls,
       ),
     ]);
   }

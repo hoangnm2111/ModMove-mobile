@@ -900,6 +900,9 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       boxes: _num(cargo['cargoQuantity'] ?? cargo['quantity']).round(),
       weightKg: _num(cargo['cargoWeightKg'] ?? cargo['weightKg']).round(),
       cargoTypeName: _nonEmpty(cargo['cargoTypeName']) ?? fallback?.cargoTypeName,
+      // BE trả phẳng (`specialNotes`, `cargoPhotoUrls` cạnh các trường khác); danh sách đơn gần không có, giữ của lần trước.
+      cargoNotes: _nonEmpty(cargo['specialNotes'] ?? j['specialNotes']) ?? fallback?.cargoNotes,
+      cargoPhotoUrls: j['cargoPhotoUrls'] is List ? _urls(j['cargoPhotoUrls']) : fallback?.cargoPhotoUrls ?? const [],
       lengthCm: _num(cargo['cargoLengthCm'] ?? cargo['lengthCm'] ?? fallback?.lengthCm).round(),
       widthCm: _num(cargo['cargoWidthCm'] ?? cargo['widthCm'] ?? fallback?.widthCm).round(),
       heightCm: _num(cargo['cargoHeightCm'] ?? cargo['heightCm'] ?? fallback?.heightCm).round(),
@@ -910,7 +913,6 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       commission: _money(j['commissionAmount']),
       payment: _payment(j),
       paid: j['paymentMethod'] != 'Cash',
-      fragile: false,
       vehicle:
           (j['vehicleTypeName'] as String?) ??
           fallback?.vehicle ??
@@ -932,6 +934,9 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
 
   static String? _nonEmpty(Object? v) =>
       v is String && v.trim().isNotEmpty ? v : null;
+
+  static List<String> _urls(Object? x) =>
+      ((x as List?) ?? const []).whereType<String>().toList();
 
   /// Chi tiết chuyến `Trips/{id}` hoặc `Trips/active`.
   ActiveTrip _tripFrom(Map<String, dynamic> j) {
@@ -975,6 +980,8 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       boxes: _num(cargo['quantity']).round(),
       weightKg: _num(cargo['weightKg']).round(),
       cargoTypeName: _nonEmpty(cargo['cargoTypeName']),
+      cargoNotes: _nonEmpty(cargo['specialNotes']),
+      cargoPhotoUrls: _urls(cargo['photoUrls']),
       lengthCm: _num(cargo['lengthCm']).round(),
       widthCm: _num(cargo['widthCm']).round(),
       heightCm: _num(cargo['heightCm']).round(),
@@ -983,7 +990,6 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       commission: _money(j['commissionAmount']),
       payment: _payment(j),
       paid: j['paymentStatus'] == 'Paid',
-      fragile: false,
       vehicle: (j['vehicleTypeName'] as String?) ?? _vehicleName ?? '',
       // Người tài xế gặp ở điểm lấy: người gửi, hoặc khách đặt với đơn chưa có người gửi.
       customerName: _nonEmpty(j['senderName']) ?? (j['customerName'] as String?) ?? 'Khách hàng',

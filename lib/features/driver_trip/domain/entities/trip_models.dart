@@ -237,7 +237,6 @@ class DeliveryJob {
     this.commission = 24000,
     this.payment = PaymentMethod.payos,
     this.paid = true,
-    this.fragile = true,
     this.vehicle = 'Xe tải 1 tấn',
     this.customerName = 'Anh Hùng',
     this.customerPhone = '0900000321',
@@ -250,12 +249,20 @@ class DeliveryJob {
     this.widthCm = 0,
     this.heightCm = 0,
     this.requirePickupPhotos = true,
+    this.cargoNotes,
+    this.cargoPhotoUrls = const [],
   });
   final String id, pickup, dropoff, vehicle, customerName, customerPhone;
 
   /// Loại hàng khách chọn (tên trong danh mục, null nếu BE không trả) và kích thước món lớn nhất khách khai (cm, 0 = không có).
   final String? cargoTypeName;
   final int lengthCm, widthCm, heightCm;
+
+  /// UC-DRV-09: mô tả hàng và ghi chú bốc xếp khách nhập lúc đặt đơn (BE `specialNotes`); null khi không có.
+  final String? cargoNotes;
+
+  /// GB-06: ảnh hàng khách chụp lúc đặt đơn, để tài xế đối chiếu trước khi chụp ảnh lấy hàng.
+  final List<String> cargoPhotoUrls;
 
   /// DECISIONS 6.5: khách chọn lúc đặt đơn. true = gửi 2–5 ảnh lấy hàng để khách duyệt; false = không cần ảnh, chuyến chạy ngay.
   final bool requirePickupPhotos;
@@ -275,7 +282,7 @@ class DeliveryJob {
   final double distanceKm;
   final int minutes, boxes, weightKg, fare, commission;
   final PaymentMethod payment;
-  final bool paid, fragile;
+  final bool paid;
   int get net => fare - commission;
   bool get cash => payment != PaymentMethod.payos;
 

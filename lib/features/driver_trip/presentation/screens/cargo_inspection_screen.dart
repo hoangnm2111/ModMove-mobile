@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../customer/presentation/widgets/customer_widgets.dart'
+    show PhotoStrip;
 import '../../domain/entities/trip_models.dart';
 import '../bloc/active_trip_bloc.dart';
 import '../bloc/evidence_cubit.dart';
@@ -97,11 +99,15 @@ class CargoInspectionScreen extends StatelessWidget {
                           key: const Key('inspection-cargo-type'),
                           style: appText(size: 12, color: AppColors.secondary),
                         ),
+                        if (job.cargoNotes != null)
+                          Text(
+                            job.cargoNotes!,
+                            key: const Key('inspection-cargo-notes'),
+                            style: appText(size: 12, color: AppColors.secondary),
+                          ),
                       ],
                     ),
                   ),
-                  if (job.fragile)
-                    const TripBadge('Hàng dễ vỡ', icon: 'fragile'),
                 ],
               ),
             ),
@@ -198,6 +204,17 @@ class CargoInspectionScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
+            // GB-06: ảnh khách chụp lúc đặt đơn, để tài xế đối chiếu trước khi chụp ảnh lấy hàng.
+            if (job.cargoPhotoUrls.isNotEmpty) ...[
+              const SectionTitle('Ảnh hàng khách chụp', size: 15),
+              const SizedBox(height: 8),
+              PhotoStrip(
+                job.cargoPhotoUrls,
+                size: 64,
+                key: const Key('inspection-cargo-photos'),
+              ),
+              const SizedBox(height: 14),
+            ],
             if (requiredPhotos > 0) ...[
               SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/$maxPhotos (ít nhất $requiredPhotos)', size: 15),
               Text(
