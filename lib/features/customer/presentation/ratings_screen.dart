@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../../core/widgets/rating_overview_card.dart';
 import '../data/customer_api.dart';
 import '../domain/entities/customer_models.dart';
 import 'widgets/customer_widgets.dart';
@@ -48,13 +49,22 @@ class _RatingsScreenState extends State<RatingsScreen> {
             );
           }
           final items = snap.data!.items;
-          if (items.isEmpty) return ListView(children: const [EmptyView('Bạn chưa đánh giá chuyến nào.')]);
+          // shortcut: tính trên 50 đánh giá mới nhất vì BE không trả số tổng hợp cho khách; cần endpoint tổng hợp khi khách có hơn 50 đánh giá
+          final o = ratingOverview(items.map((r) => r.stars));
+          final overview = RatingOverviewCard(average: o.average, total: o.total, distribution: o.distribution);
+          if (items.isEmpty) {
+            return ListView(
+              padding: const EdgeInsets.all(14),
+              children: [overview, const EmptyView('Bạn chưa đánh giá chuyến nào.')],
+            );
+          }
           return ListView.separated(
             padding: const EdgeInsets.all(14),
-            itemCount: items.length,
+            itemCount: items.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, i) {
-              final r = items[i];
+              if (i == 0) return overview;
+              final r = items[i - 1];
               return AppCard(
                 onTap: () => widget.onOpen(r.orderId),
                 child: Column(

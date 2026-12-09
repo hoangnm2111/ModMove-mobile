@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/format/formatters.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../core/widgets/rating_overview_card.dart';
 import '../driver_trip/data/driver_api.dart';
 import 'driver_account_models.dart';
 import 'load_view.dart';
@@ -21,72 +22,10 @@ class DriverRatingsScreen extends StatelessWidget {
         builder: (context, ratings, reload) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            AppCard(
-              child: Row(
-                children: [
-                  Column(
-                    children: [
-                      Text(
-                        ratings.average == null
-                            ? '—'
-                            : ratings.average!
-                                  .toStringAsFixed(1)
-                                  .replaceAll('.', ','),
-                        style: appText(
-                          size: 34,
-                          weight: FontWeight.w800,
-                          color: AppColors.orange,
-                        ),
-                      ),
-                      Text(
-                        '${ratings.total} đánh giá',
-                        style: appText(size: 11, color: AppColors.secondary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < 5; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(
-                              children: [
-                                SizedBox(
-                                  width: 26,
-                                  child: Text(
-                                    '${5 - i}★',
-                                    style: appText(size: 11),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: LinearProgressIndicator(
-                                    value: ratings.total == 0
-                                        ? 0
-                                        : ratings.distribution[i] /
-                                              ratings.total,
-                                    minHeight: 6,
-                                    color: AppColors.orange,
-                                    backgroundColor: AppColors.pale,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 26,
-                                  child: Text(
-                                    '${ratings.distribution[i]}',
-                                    textAlign: TextAlign.right,
-                                    style: appText(size: 11),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            RatingOverviewCard(
+              average: ratings.average,
+              total: ratings.total,
+              distribution: ratings.distribution,
             ),
             const SizedBox(height: 14),
             const SectionTitle('Nhận xét', size: 16),

@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:modmove_mobile/core/widgets/rating_overview_card.dart';
 import 'package:modmove_mobile/core/format/formatters.dart';
 import 'package:modmove_mobile/features/customer/domain/entities/customer_models.dart';
 import 'package:modmove_mobile/features/customer/domain/order_rules.dart';
@@ -138,4 +140,28 @@ void main() {
       expect(order(status: 'PickedUp').reassignedAfterPickup, isFalse);
     });
   });
+
+  group('tổng quan đánh giá của khách (SRS 1.11)', () {
+    test('tính từ danh sách', () {
+      final o = ratingOverview([5, 4, 5, 1]);
+      expect(o.total, 4);
+      expect(o.average, 3.75);
+      expect(o.distribution, [2, 1, 0, 0, 1]);
+      final empty = ratingOverview(const []);
+      expect((empty.total, empty.average), (0, null));
+      expect(empty.distribution, [0, 0, 0, 0, 0]);
+    });
+
+    testWidgets('chưa đánh giá lần nào: hiện — và 0 đánh giá', (tester) async {
+      final o = ratingOverview(const []);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: RatingOverviewCard(average: o.average, total: o.total, distribution: o.distribution)),
+        ),
+      );
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('0 đánh giá'), findsOneWidget);
+    });
+  });
+
 }

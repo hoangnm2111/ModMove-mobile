@@ -535,3 +535,17 @@ class Profile {
   final String fullName, phoneNumber, email, role;
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(_i(j['id']), _s(j['fullName']), _s(j['phoneNumber']), _s(j['email']), _s(j['role']));
 }
+
+/// SRS 1.11: tổng quan "Đánh giá của tôi" tính từ số sao các đánh giá đã tải.
+/// distribution[0] = số 5★ … distribution[4] = số 1★; average null khi chưa có đánh giá.
+({double? average, int total, List<int> distribution}) ratingOverview(Iterable<int> stars) {
+  final distribution = List<int>.filled(5, 0);
+  var sum = 0, total = 0;
+  for (final s in stars) {
+    if (s < 1 || s > 5) continue;
+    distribution[5 - s]++;
+    sum += s;
+    total++;
+  }
+  return (average: total == 0 ? null : sum / total, total: total, distribution: distribution);
+}
