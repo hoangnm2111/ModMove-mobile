@@ -30,6 +30,7 @@ class FakeBackend {
   String proofStatus = 'Pending';
   int pickupSubmissions = 0;
   bool online = true;
+  bool gpsStale = false; // BE: không có điểm GPS hơn 5 phút (GB-39)
   bool paid = false;
   bool activeGone = false;
   final incidents = <Map<String, Object?>>[];
@@ -134,6 +135,7 @@ class FakeBackend {
           'depositBalance': 500000.0,
           'earningsBalance': 120000.0,
           'activeOrderId': orderStatus == 'Pending' ? null : 7,
+          'isGpsStale': gpsStale,
         });
       case 'get /driver/profile':
         return json({
@@ -719,6 +721,24 @@ void main() {
     await repository.refresh();
     await repository.openOffer('7');
     return repository;
+  }
+
+  for (final online in [true, false]) {
+    test('server báo mất GPS hơn 5 phút: ${online ? 'đang online thì cảnh báo' : 'đang offline thì không'} (GB-39)', () async {
+      final env = _setup();
+      env.backend.gpsStale = true;
+      env.backend.online = online;
+      final repository = ApiDriverTripRepository(
+        api: env.api,
+        location: _FixedLocation(),
+        access: const DriverAccess(approved: true, active: true),
+        pollInterval: const Duration(hours: 1),
+      );
+      addTearDown(repository.close);
+      repository.onSessionChanged(isDriver: true);
+      await repository.refresh();
+      expect(repository.current.gpsStale, online);
+    });
   }
 
   test('tài xế thấy ghi chú hàng của khách ở đơn gần và trong chuyến (UC-DRV-09)', () async {

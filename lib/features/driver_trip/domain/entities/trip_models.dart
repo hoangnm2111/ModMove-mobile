@@ -429,7 +429,11 @@ class DriverSession {
     this.requiredDeposit = 0,
     this.missingDeposit = 0,
     this.incidentOutcome,
+    this.gpsStale = false,
   }) : jobs = List.unmodifiable(jobs);
+
+  /// UC-DRV-08 bước 2a, GB-39: server không nhận được vị trí hơn 5 phút nên tạm không ghép đơn (chỉ khi đang online).
+  final bool gpsStale;
 
   /// Kết quả xử lý sự cố chưa báo cho tài xế (null khi không có).
   final IncidentOutcome? incidentOutcome;

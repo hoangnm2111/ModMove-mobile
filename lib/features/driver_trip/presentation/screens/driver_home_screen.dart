@@ -143,6 +143,15 @@ class DriverHomeScreen extends StatelessWidget {
                     'Chưa có quyền vị trí. Bật lại GPS để xem đơn và xác nhận đến điểm.',
                   ),
                 ),
+              if (session.online && session.gpsStale)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14),
+                  child: Notice(
+                    'Hệ thống chưa nhận được vị trí của bạn hơn 5 phút nên tạm chưa ghép đơn. Kiểm tra GPS và mạng, app sẽ tự gửi lại.',
+                    key: Key('gps-stale'),
+                    icon: 'warning',
+                  ),
+                ),
               SizedBox(
                 height: 220,
                 child: DriverMap(

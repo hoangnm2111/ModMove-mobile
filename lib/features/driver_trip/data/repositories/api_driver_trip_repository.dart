@@ -51,7 +51,7 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
 
   DriverAccess _access;
   bool _signedIn = false, _gps = true, _foreground = true, _closed = false;
-  bool __online = false;
+  bool __online = false, _gpsStale = false;
   Future<void>? _running;
   int _deposit = 0, _earnings = 0, _pings = 0, _required = 0, _missing = 0;
   ShiftSummary _shift = const ShiftSummary();
@@ -89,6 +89,7 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
   @override
   DriverSession get current => DriverSession(
     online: _online,
+    gpsStale: _gpsStale && _online,
     gpsEnabled: _gps,
     fix: _fix,
     offer: _offer,
@@ -280,6 +281,7 @@ class ApiDriverTripRepository implements DriverTripRepository, TripSimulator {
       active: true,
     );
     _online = j['isOnline'] == true && _access.eligible;
+    _gpsStale = j['isGpsStale'] == true && _online;
   }
 
   /// Gửi hàng đợi theo thứ tự cũ trước. Lỗi mạng/5xx: dừng và giữ lại (ném lên để vòng sau gửi bù);
