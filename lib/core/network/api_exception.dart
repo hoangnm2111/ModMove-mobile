@@ -98,7 +98,7 @@ const errorMessages = <String, String>{
   'GPS_STALE': 'Chưa có vị trí GPS mới. Hãy bật GPS rồi thử lại.',
   'OUT_OF_RADIUS': 'Đơn nằm ngoài vùng nhận đơn của bạn.',
   'INSUFFICIENT_DEPOSIT': 'Tiền cọc chưa đủ để nhận đơn này. Hãy nạp thêm cọc.',
-  'PICKUP_PHOTOS_REQUIRED': 'Khách yêu cầu kiểm tra hàng: chụp và gửi đủ 2 ảnh lấy hàng.',
+  'PICKUP_PHOTOS_REQUIRED': 'Cần chụp và gửi từ 2 đến 5 ảnh lấy hàng.',
   'CASH_COLLECTION_NOT_ALLOWED': 'Chưa tới bước thu tiền mặt của đơn này.',
   'ORDER_ALREADY_PAID': 'Đơn này đã được xác nhận thu tiền.',
   'CASH_NOT_COLLECTED': 'Hãy xác nhận đã thu tiền mặt trước khi hoàn tất giao hàng.',

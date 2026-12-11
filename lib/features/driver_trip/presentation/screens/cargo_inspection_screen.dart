@@ -214,7 +214,7 @@ class CargoInspectionScreen extends StatelessWidget {
             if (requiredPhotos > 0) ...[
               SectionTitle('Ảnh bằng chứng ${state.uploadedCount}/$maxPhotos (ít nhất $requiredPhotos)', size: 15),
               Text(
-                'Khách yêu cầu kiểm tra hàng: chụp $requiredPhotos–$maxPhotos ảnh, khách duyệt ảnh thì xe mới chạy.',
+                'Chụp $requiredPhotos–$maxPhotos ảnh lấy hàng làm bằng chứng, gửi xong là xe chạy ngay.',
                 key: const Key('pickup-photos-required'),
                 style: appText(size: 12, color: AppColors.secondary),
               ),
