@@ -306,7 +306,8 @@ class _ComplaintSheetState extends State<ComplaintSheet> {
       title: 'Khiếu nại đơn ${o.code}',
       submitLabel: 'Gửi khiếu nại',
       onSubmit: () async {
-        final amount = int.tryParse(_amount.text) ?? 0;
+        final rawAmount = _amount.text.trim();
+        final amount = int.tryParse(rawAmount);
         if (_code == null) {
           showSnack(context, 'Chọn lý do khiếu nại.', error: true);
           return false;
@@ -315,8 +316,16 @@ class _ComplaintSheetState extends State<ComplaintSheet> {
           showSnack(context, 'Mô tả lý do khi chọn "Khác".', error: true);
           return false;
         }
-        if (amount <= 0 || amount > o.totalFee) {
-          showSnack(context, 'Số tiền yêu cầu từ 1đ đến ${money(o.totalFee)}.', error: true);
+        if (rawAmount.isEmpty) {
+          showSnack(context, 'Vui lòng nhập số tiền yêu cầu hoàn.', error: true);
+          return false;
+        }
+        if (amount == null || amount > 9999999999999) {
+          showSnack(context, 'Số tiền yêu cầu vượt quá giới hạn hệ thống.', error: true);
+          return false;
+        }
+        if (amount <= 0) {
+          showSnack(context, 'Số tiền yêu cầu phải lớn hơn 0đ.', error: true);
           return false;
         }
         final payoutError = _payout.validate();
@@ -353,8 +362,8 @@ class _ComplaintSheetState extends State<ComplaintSheet> {
         TextField(
           controller: _amount,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(labelText: 'Số tiền yêu cầu hoàn'),
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(13)],
+          decoration: const InputDecoration(labelText: 'Số tiền yêu cầu hoàn (VND)'),
         ),
         _gap(),
         PhotoPicker(label: 'Ảnh bằng chứng', urls: _photos, max: OrderRules.maxEvidencePhotos, upload: widget.api.upload, onChanged: (p) => setState(() => _photos = p)),
