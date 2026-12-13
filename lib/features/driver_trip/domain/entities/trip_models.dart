@@ -57,6 +57,7 @@ class TripIncident {
     required this.type,
     required this.description,
     required this.reportedByYou,
+    this.reportedByRole,
     required this.status,
     required this.createdAt,
     this.photoUrls = const [],
@@ -72,6 +73,7 @@ class TripIncident {
   final IncidentType type;
   final List<String> photoUrls;
   final bool reportedByYou;
+  final String? reportedByRole;
   final IncidentStatus status;
 
   /// ContinueTrip | ReassignDriver | CancelOrder (chỉ có khi Đã xử lý).
@@ -84,6 +86,16 @@ class TripIncident {
 
   /// Luật: sự cố do chính tài xế báo còn mở thì chuyến tạm dừng. Sự cố do khách báo không chặn.
   bool get blocksTrip => reportedByYou && isOpen;
+
+  /// Nhãn người báo sự cố cho tài xế: phân biệt chính mình, tài xế khác, điều phối viên và khách hàng.
+  String get reporterLabel {
+    if (reportedByYou) return 'Bạn báo';
+    return switch (reportedByRole) {
+      'Driver' => 'Tài xế khác báo',
+      'Dispatcher' => 'Điều phối viên báo',
+      _ => 'Khách báo',
+    };
+  }
 
   static const decisionLabels = {
     'ContinueTrip': 'Tiếp tục chuyến',
@@ -99,6 +111,7 @@ class TripIncident {
     type: type,
     description: description,
     reportedByYou: reportedByYou,
+    reportedByRole: reportedByRole,
     status: status ?? this.status,
     createdAt: createdAt,
     photoUrls: photoUrls,
@@ -120,6 +133,7 @@ class TripIncident {
       description: (j['description'] as String?) ?? '',
       photoUrls: ((j['photoUrls'] as List?) ?? const []).cast<String>(),
       reportedByYou: j['reportedByYou'] == true,
+      reportedByRole: j['reportedByRole'] as String?,
       status: IncidentStatus.parse(j['resolutionStatus']),
       decision: j['resolutionDecision'] as String?,
       note: j['resolutionNote'] as String?,

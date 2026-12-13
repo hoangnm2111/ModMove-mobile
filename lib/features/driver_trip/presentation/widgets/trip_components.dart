@@ -297,7 +297,11 @@ class IncidentBanner extends StatelessWidget {
             context,
             key: const Key('incident-banner-customer'),
             incident: customer,
-            text: 'Khách đã báo sự cố, điều phối viên đang xử lý',
+            text: switch (customer.reportedByRole) {
+              'Dispatcher' => 'Điều phối viên đã ghi nhận sự cố, đang xử lý',
+              'Driver' => 'Sự cố từ tài xế trước, điều phối viên đang xử lý',
+              _ => 'Khách đã báo sự cố, điều phối viên đang xử lý',
+            },
             sub: 'Bạn vẫn tiếp tục chuyến bình thường.',
             color: AppColors.pale,
             border: AppColors.line,

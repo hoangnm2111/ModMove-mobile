@@ -125,6 +125,14 @@ class BackendDriverRepository implements DriverProfileRepository, VehicleTypeCat
     };
 
     String pick(Object? a, Object? b) => ('${a ?? ''}'.isNotEmpty ? '$a' : '${b ?? ''}');
+    final typeId = int.tryParse(pick(onboarding['vehicleTypeId'], status['vehicleTypeId']));
+    final catalogMatch = typeId == null ? null : _types.where((t) => t.id == typeId).firstOrNull;
+    String dimensionMeters(Object? fromVehicle, Object? fromOnboarding, double? fromCatalogM) {
+      final cm = (fromVehicle ?? fromOnboarding) as num?;
+      if (cm != null) return _meters(cm);
+      return fromCatalogM == null ? '' : _plain(fromCatalogM).replaceAll('.', ',');
+    }
+
     final fields = {
       'fullName': '${profile['fullName'] ?? ''}',
       'phone': '${profile['phoneNumber'] ?? ''}',
@@ -132,9 +140,9 @@ class BackendDriverRepository implements DriverProfileRepository, VehicleTypeCat
       'vehicleTypeId': pick(onboarding['vehicleTypeId'], status['vehicleTypeId']),
       'plate': pick(onboarding['licensePlate'], vehicle?['licensePlate']),
       'payload': _plain((onboarding['maxLoadWeightKg'] ?? vehicle?['maxLoadWeightKg']) as num?),
-      'length': _meters(vehicle?['cargoBedLengthCm'] as num?),
-      'width': _meters(vehicle?['cargoBedWidthCm'] as num?),
-      'height': _meters(vehicle?['cargoBedHeightCm'] as num?),
+      'length': dimensionMeters(vehicle?['cargoBedLengthCm'], onboarding['cargoBedLengthCm'], catalogMatch?.lengthM),
+      'width': dimensionMeters(vehicle?['cargoBedWidthCm'], onboarding['cargoBedWidthCm'], catalogMatch?.widthM),
+      'height': dimensionMeters(vehicle?['cargoBedHeightCm'], onboarding['cargoBedHeightCm'], catalogMatch?.heightM),
     };
     // Chưa có hồ sơ: giữ phần người dùng đã nhập dở trong máy.
     if (!hasApplication && !hasProfile) {

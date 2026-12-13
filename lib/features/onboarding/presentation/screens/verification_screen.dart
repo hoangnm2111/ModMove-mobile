@@ -300,6 +300,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
     String? hint,
     TextInputType? keyboard,
     bool derived = false,
+    bool editable = true,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -309,7 +310,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
         // Ô do BE quyết định (kích thước thùng theo loại xe): đổi loại xe thì hiển thị lại.
         key: ValueKey(derived ? 'field-$key-${driver.fields[key]}' : 'field-$key'),
         initialValue: driver.fields[key],
-        readOnly: derived || !driver.canEdit || driver.busy,
+        readOnly: derived || !editable || !driver.canEdit || driver.busy,
         keyboardType: keyboard,
         style: appText(size: 14),
         onChanged: (value) => driver.setField(key, value),
@@ -371,6 +372,17 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
   List<Widget> _vehicle(DriverController driver) => [
     const SectionTitle('Thông tin phương tiện', size: 20),
+    if (driver.status == ApprovalStatus.rejected && driver.application.vehicleRejected) ...[
+      const SizedBox(height: 8),
+      Notice(
+        'Thông tin phương tiện cần cập nhật',
+        detail: driver.application.rejectionReasons.isNotEmpty
+            ? driver.application.rejectionReasons.first
+            : 'Vui lòng kiểm tra và sửa lại loại xe, biển số hoặc tải trọng.',
+        icon: 'warning',
+        peach: true,
+      ),
+    ],
     const SizedBox(height: 12),
     Text('Loại xe', style: appText(size: 13)),
     const SizedBox(height: 5),
@@ -392,7 +404,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
           items: names
               .map((value) => DropdownMenuItem(value: value, child: Text(value)))
               .toList(),
-          onChanged: driver.status == ApprovalStatus.draft && !driver.busy
+          onChanged: driver.canEditVehicle && !driver.busy
               ? (value) => driver.vehicleTypes.isNotEmpty
                     ? driver.selectVehicleType(value!)
                     : driver.setField('vehicleType', value!)
@@ -404,7 +416,14 @@ class _VerificationScreenState extends State<VerificationScreen> {
     Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _field(driver, 'plate', 'Biển số xe')),
+        Expanded(
+          child: _field(
+            driver,
+            'plate',
+            'Biển số xe',
+            editable: driver.canEditVehicle,
+          ),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: _field(
@@ -412,6 +431,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             'payload',
             'Tải trọng',
             keyboard: TextInputType.number,
+            editable: driver.canEditVehicle,
           ),
         ),
       ],
@@ -429,6 +449,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             'Dài',
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             derived: driver.vehicleTypes.isNotEmpty,
+            editable: driver.canEditVehicle,
           ),
         ),
         const SizedBox(width: 12),
@@ -439,6 +460,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             'Rộng',
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             derived: driver.vehicleTypes.isNotEmpty,
+            editable: driver.canEditVehicle,
           ),
         ),
         const SizedBox(width: 12),
@@ -449,6 +471,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
             'Cao',
             keyboard: const TextInputType.numberWithOptions(decimal: true),
             derived: driver.vehicleTypes.isNotEmpty,
+            editable: driver.canEditVehicle,
           ),
         ),
       ],

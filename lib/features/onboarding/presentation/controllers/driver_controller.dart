@@ -89,7 +89,7 @@ class DriverController extends Cubit<DriverPresentationState> {
 
   /// Chọn loại xe: ghi tên + id và điền kích thước thùng theo loại xe (BE quyết định).
   void selectVehicleType(String name) {
-    if (status != ApprovalStatus.draft || busy) return;
+    if (!canEditVehicle || busy) return;
     fields['vehicleType'] = name;
     for (final option in vehicleTypes) {
       if (option.name != name) continue;
@@ -99,7 +99,14 @@ class DriverController extends Cubit<DriverPresentationState> {
       fields['width'] = m(option.widthM);
       fields['height'] = m(option.heightM);
       fields.putIfAbsent('payload', () => '');
-      if ((fields['payload'] ?? '').isEmpty) fields['payload'] = m(option.maxLoadKg);
+      final currentPayload = double.tryParse((fields['payload'] ?? '').replaceAll(',', '.'));
+      if ((fields['payload'] ?? '').isEmpty || (currentPayload != null && currentPayload > option.maxLoadKg)) {
+        final nextPayload = m(option.maxLoadKg);
+        if (fields['payload'] != nextPayload) {
+          fields['payload'] = nextPayload;
+          formRevision++;
+        }
+      }
     }
     _notify();
   }
@@ -121,6 +128,8 @@ class DriverController extends Cubit<DriverPresentationState> {
   List<String> _rejectionReasons = const [];
   bool _vehicleRejected = false;
   bool get canEdit => application.canEdit;
+  /// Hồ sơ còn sửa được (nháp hoặc bị từ chối) thì thông tin xe cũng sửa được; BE chỉ nhận phần xe khi mục đó bị từ chối.
+  bool get canEditVehicle => canEdit;
   bool get canGoOnline => application.canGoOnline;
   bool canEditDocument(DocumentKind kind) => application.canEditDocument(kind);
 
@@ -139,7 +148,26 @@ class DriverController extends Cubit<DriverPresentationState> {
     reviewedAt = cached.reviewedAt;
     _rejectionReasons = cached.rejectionReasons;
     _vehicleRejected = cached.vehicleRejected;
+    _fillVehicleDimensionsFromCatalog();
     if (!initial) formRevision++;
+  }
+
+  void _fillVehicleDimensionsFromCatalog() {
+    if (vehicleTypes.isEmpty) return;
+    final hasAll = ['length', 'width', 'height'].every((k) => (fields[k] ?? '').isNotEmpty);
+    if (hasAll) return;
+    final typeId = int.tryParse(fields['vehicleTypeId'] ?? '');
+    final typeName = fields['vehicleType'];
+    final match = vehicleTypes
+        .where((t) => (typeId != null && t.id == typeId) || (typeName != null && t.name == typeName))
+        .firstOrNull;
+    if (match == null) return;
+    String m(double v) => v.toString().replaceAll(RegExp(r'\.0$'), '').replaceAll('.', ',');
+    fields['vehicleTypeId'] = '${match.id}';
+    fields['vehicleType'] = match.name;
+    if ((fields['length'] ?? '').isEmpty) fields['length'] = m(match.lengthM);
+    if ((fields['width'] ?? '').isEmpty) fields['width'] = m(match.widthM);
+    if ((fields['height'] ?? '').isEmpty) fields['height'] = m(match.heightM);
   }
 
   void _notify() {
@@ -160,8 +188,13 @@ class DriverController extends Cubit<DriverPresentationState> {
       ? error.message
       : 'Chưa thể xử lý. Dữ liệu được giữ lại để bạn thử lại.';
 
+  static const _vehicleKeys = {'vehicleType', 'vehicleTypeId', 'plate', 'payload', 'length', 'width', 'height'};
+
   void setField(String key, String value) {
-    if (status == ApprovalStatus.draft && !busy) fields[key] = value;
+    if (busy) return;
+    if (_vehicleKeys.contains(key) ? canEditVehicle : canEdit) {
+      fields[key] = value;
+    }
   }
 
   Future<bool> Function(bool)? availabilityDelegate;

@@ -97,7 +97,7 @@ class _DriverIncidentsScreenState extends State<DriverIncidentsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${incident.type.label} · ${incident.reportedByYou ? 'Bạn báo' : 'Khách báo'}${incident.blocksTrip ? ' · Chặn chuyến' : ''}',
+                '${incident.type.label} · ${incident.reporterLabel}${incident.blocksTrip ? ' · Chặn chuyến' : ''}',
                 style: appText(size: 12.5, color: AppColors.secondary),
               ),
               const SizedBox(height: 2),
@@ -155,12 +155,7 @@ class DriverIncidentDetailScreen extends StatelessWidget {
                     '${i.orderCode}${i.orderStatus == null ? '' : ' · ${i.orderStatus}'}',
                   ),
                   _row('Loại sự cố', i.type.label),
-                  _row(
-                    'Ai báo',
-                    i.reportedByYou
-                        ? 'Bạn báo'
-                        : 'Khách báo',
-                  ),
+                  _row('Ai báo', i.reporterLabel),
                   _row('Báo lúc', dateTime(i.createdAt)),
                   _row(
                     'Vị trí',

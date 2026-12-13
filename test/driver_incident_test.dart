@@ -1,10 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:modmove_mobile/core/network/api_client.dart';
 import 'package:modmove_mobile/core/session/session_store.dart';
+import 'package:modmove_mobile/features/driver_account/driver_incidents_screen.dart';
 import 'package:modmove_mobile/features/driver_trip/data/driver_api.dart';
 import 'package:modmove_mobile/features/driver_trip/data/driver_location_source.dart';
 import 'package:modmove_mobile/features/driver_trip/data/repositories/api_driver_trip_repository.dart';
@@ -315,6 +317,80 @@ void main() {
       expect(result?.type, IncidentType.other);
       expect(result?.description, 'Khách vắng mặt tại điểm lấy 15 phút');
       expect(result?.latitude, 10.7);
+    });
+
+    test('nhãn người báo sự cố phân biệt đúng tài xế khác, điều phối viên và khách (DEF-ST-01)', () {
+      TripIncident withRole(bool byYou, String? role) => TripIncident(
+        id: 1,
+        orderId: 7,
+        orderCode: 'MM1',
+        type: IncidentType.other,
+        description: '',
+        reportedByYou: byYou,
+        reportedByRole: role,
+        status: IncidentStatus.open,
+        createdAt: DateTime(2026),
+      );
+      expect(withRole(true, 'Driver').reporterLabel, 'Bạn báo');
+      expect(withRole(false, 'Driver').reporterLabel, 'Tài xế khác báo');
+      expect(withRole(false, 'Dispatcher').reporterLabel, 'Điều phối viên báo');
+      expect(withRole(false, 'Customer').reporterLabel, 'Khách báo');
+      expect(withRole(false, null).reporterLabel, 'Khách báo');
+    });
+
+    testWidgets('DriverIncidentsScreen hiển thị đúng nhãn theo reportedByRole (DEF-ST-01)', (tester) async {
+      final backend = FakeBackend();
+      backend.incidents.addAll([
+        {
+          'id': 31,
+          'incidentType': 'VehicleBreakdown',
+          'description': 'Hỏng xe',
+          'photoUrls': [],
+          'reportedByYou': false,
+          'reportedByRole': 'Driver',
+          'resolutionStatus': 'Resolved',
+          'resolutionDecision': 'ReassignDriver',
+          'createdAt': '2026-11-11T14:00:00+00:00',
+        },
+        {
+          'id': 32,
+          'incidentType': 'Other',
+          'description': 'Điều phối viên tạo',
+          'photoUrls': [],
+          'reportedByYou': false,
+          'reportedByRole': 'Dispatcher',
+          'resolutionStatus': 'Open',
+          'createdAt': '2026-11-11T14:01:00+00:00',
+        },
+        {
+          'id': 33,
+          'incidentType': 'Other',
+          'description': 'Khách báo',
+          'photoUrls': [],
+          'reportedByYou': false,
+          'reportedByRole': 'Customer',
+          'resolutionStatus': 'Open',
+          'createdAt': '2026-11-11T14:02:00+00:00',
+        },
+      ]);
+      final api = DriverApi(
+        ApiClient(
+          sessions: MemorySessionStore(const Session(accessToken: 'a', refreshToken: 'r', userId: 5, fullName: 'T', role: 'Driver')),
+          client: MockClient(backend.handle),
+          baseUrl: 'http://test/api',
+        ),
+      );
+      await tester.pumpWidget(
+        RepositoryProvider<DriverApi>.value(
+          value: api,
+          child: const MaterialApp(home: DriverIncidentsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Tài xế khác báo'), findsOneWidget);
+      expect(find.textContaining('Điều phối viên báo'), findsOneWidget);
+      expect(find.textContaining('Khách báo'), findsOneWidget);
     });
   });
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -18,6 +20,7 @@ import 'package:modmove_mobile/features/onboarding/domain/entities/driver_applic
 import 'package:modmove_mobile/features/onboarding/domain/repositories/driver_repository.dart';
 import 'package:modmove_mobile/features/onboarding/domain/usecases/driver_usecases.dart';
 import 'package:modmove_mobile/features/onboarding/presentation/controllers/driver_controller.dart';
+import 'package:modmove_mobile/features/onboarding/presentation/screens/verification_screen.dart';
 
 /// Máy chủ giả trả đúng hình dạng JSON của ModMove.WebApi (docs/api/README.md),
 /// để kiểm tra phần ánh xạ + quy trình mà không cần BE chạy.
@@ -1060,5 +1063,202 @@ void main() {
     final env = _setup();
     await env.api.deleteAccount();
     expect(env.backend.requests, contains('delete /driver/account'));
+  });
+
+  group('nộp lại hồ sơ bị từ chối khi chưa có bản ghi vehicle (profile.vehicle == null)', () {
+    final png = Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    DriverApi makeOnboardingApi({
+      required List<Map<String, Object?>> rejectedItems,
+      required List<String> requests,
+      required Map<String, Object?> bodies,
+    }) {
+      Future<http.Response> handler(http.Request request) async {
+        final key = '${request.method.toLowerCase()} ${request.url.path.replaceFirst('/api', '')}';
+        requests.add(key);
+        if ((request.headers['content-type'] ?? '').contains('json') && request.body.isNotEmpty) {
+          bodies[key] = jsonDecode(request.body);
+        }
+        http.Response json(Object body, [int code = 200]) =>
+            http.Response(jsonEncode(body), code, headers: {'content-type': 'application/json; charset=utf-8'});
+        switch (key) {
+          case 'get /public/VehicleTypes':
+            return json([
+              {
+                'id': 1,
+                'name': 'Xe van 500kg',
+                'maxLoadWeightKg': 500.0,
+                'cargoBedLengthCm': 170,
+                'cargoBedWidthCm': 120,
+                'cargoBedHeightCm': 120,
+              },
+              {
+                'id': 2,
+                'name': 'Xe tải 1 tấn',
+                'maxLoadWeightKg': 1000.0,
+                'cargoBedLengthCm': 310,
+                'cargoBedWidthCm': 160,
+                'cargoBedHeightCm': 160,
+              },
+            ]);
+          case 'get /driver/status':
+            return json({
+              'hasProfile': true,
+              'approvalStatus': 'Rejected',
+              'isOnline': false,
+              'vehicleTypeId': 1,
+              'licensePlate': '37B-123.45',
+            });
+          case 'get /driver/profile':
+            return json({
+              'fullName': 'Nguyễn Văn Huy',
+              'phoneNumber': '0900000005',
+              'hasProfile': true,
+              'vehicle': null,
+            });
+          case 'get /driver/onboarding/status':
+            return json({
+              'hasApplication': true,
+              'canSubmit': true,
+              'profileApprovalStatus': 'Rejected',
+              'latestVersionNumber': 1,
+              'submittedAt': '2026-12-13T08:00:00+00:00',
+              'reviewedAt': '2026-12-13T08:30:00+00:00',
+              'vehicleTypeId': 1,
+              'vehicleTypeName': 'Xe van 500kg',
+              'cargoBedLengthCm': 170,
+              'cargoBedWidthCm': 120,
+              'cargoBedHeightCm': 120,
+              'licensePlate': '37B-123.45',
+              'maxLoadWeightKg': 500.0,
+              'documentUrls': [for (var i = 1; i <= 7; i++) 'https://res.cloudinary.com/demo/image/upload/$i.jpg'],
+              'rejectionReasons': null,
+              'rejectedItems': rejectedItems,
+            });
+          case 'post /driver/Uploads':
+            return json({'url': 'https://res.cloudinary.com/demo/image/authenticated/new-doc.jpg'});
+          case 'post /driver/onboarding/resubmit':
+            return json({'id': 101}, 201);
+          default:
+            return http.Response('', 404);
+        }
+      }
+
+      return DriverApi(
+        ApiClient(
+          sessions: MemorySessionStore(const Session(accessToken: 'a', refreshToken: 'r', userId: 5, fullName: 'T', role: 'Driver')),
+          client: MockClient(handler),
+          baseUrl: 'http://test/api',
+        ),
+      );
+    }
+
+    testWidgets('chỉ bị từ chối giấy tờ: Dài/Rộng/Cao tự điền từ loại xe và gửi lại không báo đỏ', (tester) async {
+      final requests = <String>[];
+      final bodies = <String, Object?>{};
+      final api = makeOnboardingApi(
+        rejectedItems: [
+          {'key': 'CitizenIdFront', 'reason': 'mờ'},
+          {'key': 'CitizenIdBack', 'reason': 'mờ'},
+        ],
+        requests: requests,
+        bodies: bodies,
+      );
+      final repository = BackendDriverRepository(api: api);
+      final controller = DriverController(
+        loadApplication: GetDriverApplication(repository),
+        submitApplication: SubmitDriverApplication(repository, requireUploadedDocuments: true),
+        pickPhoto: PickDocumentPhoto(_OnePhoto(SelectedPhoto('cccd.png', png))),
+        profile: ManageDriverProfile(repository),
+      );
+      addTearDown(controller.close);
+      await controller.syncAccount();
+
+      expect(controller.fields['length'], '1,7');
+      expect(controller.fields['width'], '1,2');
+      expect(controller.fields['height'], '1,2');
+      expect(controller.vehicleErrors(), isEmpty);
+
+      // Thay 2 ảnh CCCD bị từ chối rồi mở thẳng Bước 2 trên VerificationScreen để gửi hồ sơ.
+      expect(await controller.pickDocument(DocumentKind.citizenIdFront, PhotoSource.gallery), isNull);
+      expect(await controller.pickDocument(DocumentKind.citizenIdBack, PhotoSource.gallery), isNull);
+
+      var submitted = false;
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: controller,
+          child: MaterialApp(
+            home: VerificationScreen(initialStep: 1, onSubmitted: () => submitted = true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Gửi hồ sơ xét duyệt'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nhập số lớn hơn 0.'), findsNothing);
+      expect(submitted, isTrue);
+      expect(requests, contains('post /driver/onboarding/resubmit'));
+      expect((bodies['post /driver/onboarding/resubmit'] as Map)['vehicle'], isNull);
+    });
+
+    testWidgets('bị từ chối VehicleInfo: chọn lại loại xe, sửa biển số/tải trọng và gửi thành công', (tester) async {
+      final requests = <String>[];
+      final bodies = <String, Object?>{};
+      final api = makeOnboardingApi(
+        rejectedItems: [
+          {'key': 'VehicleInfo', 'reason': 'Sai loại xe và biển số'},
+        ],
+        requests: requests,
+        bodies: bodies,
+      );
+      final repository = BackendDriverRepository(api: api);
+      final controller = DriverController(
+        loadApplication: GetDriverApplication(repository),
+        submitApplication: SubmitDriverApplication(repository, requireUploadedDocuments: true),
+        pickPhoto: PickDocumentPhoto(_OnePhoto(SelectedPhoto('x.png', png))),
+        profile: ManageDriverProfile(repository),
+      );
+      addTearDown(controller.close);
+      await controller.syncAccount();
+
+      var submitted = false;
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: controller,
+          child: MaterialApp(
+            home: VerificationScreen(initialStep: 1, onSubmitted: () => submitted = true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Mở dropdown Loại xe và đổi sang Xe tải 1 tấn.
+      await tester.tap(find.text('Xe van 500kg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xe tải 1 tấn').last);
+      await tester.pumpAndSettle();
+
+      expect(controller.fields['vehicleTypeId'], '2');
+      expect(controller.fields['length'], '3,1');
+      expect(controller.fields['width'], '1,6');
+      expect(controller.fields['height'], '1,6');
+
+      await tester.enterText(find.byKey(const ValueKey('field-plate')), '51C-999.99');
+      await tester.enterText(find.byKey(const ValueKey('field-payload')), '950');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Gửi hồ sơ xét duyệt'));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isTrue);
+      final body = bodies['post /driver/onboarding/resubmit'] as Map;
+      expect(body['vehicle'], {
+        'vehicleTypeId': 2,
+        'licensePlate': '51C-999.99',
+        'maxLoadWeightKg': 950,
+      });
+    });
   });
 }

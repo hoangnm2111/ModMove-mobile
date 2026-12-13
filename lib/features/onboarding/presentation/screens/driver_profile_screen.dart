@@ -353,13 +353,13 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
         ),
         const SizedBox(height: 8),
       ],
-      for (final note in rejection.others) ...[
+      for (final (idx, note) in rejection.others.indexed) ...[
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           color: const Color(0xFFFFF5F5),
           borderColor: AppColors.red,
           radius: 6,
-          onTap: () => widget.onUpdate(0),
+          onTap: () => widget.onUpdate(idx == 0 && driver.application.vehicleRejected ? 1 : 0),
           child: Row(
             children: [
               const AppIcon('warning', size: 24, color: AppColors.red),
